@@ -25,6 +25,36 @@ const IncomingOrderDialog = ({ order, isConfirming, onConfirm, onClose }: Incomi
   if (!order) return null;
 
   const orderDisplayId = order.orderId.startsWith("#") ? order.orderId : `#${order.orderId}`;
+  const pointsDiscountAmount = Number(order.pointsDiscountAmount) || 0;
+  const appDiscountAmount = Number(order.appDiscount) || Number(order.groupOfferDiscount) || 0;
+  const promoDiscountAmount = Math.max(0, appDiscountAmount - pointsDiscountAmount);
+  const isPromoDiscount = order.discountSource === "coupon" || order.discountSource === "offer";
+  const isAdminDiscount = order.discountSource === "manual" || order.discountSource === "mixed";
+  const formatDiscount = (amount: number) => {
+    if (order.discountType === "percentage") {
+      return order.discountValue
+        ? `${order.discountValue}% (${formatEgp(amount)})`
+        : `${amount.toFixed(2)} %`;
+    }
+    return formatEgp(amount);
+  };
+  const discountLines: { label: string; amount: string }[] = [];
+
+  if (pointsDiscountAmount > 0) {
+    discountLines.push({ label: t("Points Discount"), amount: formatEgp(pointsDiscountAmount) });
+  }
+  if (promoDiscountAmount > 0) {
+    discountLines.push({ label: t("Promo Discount"), amount: formatEgp(promoDiscountAmount) });
+  }
+  if (isAdminDiscount && order.discount > 0) {
+    const adminDiscountAmount = Math.max(0, order.discount - promoDiscountAmount - pointsDiscountAmount);
+    discountLines.push({ label: t("Admin Discount"), amount: formatDiscount(adminDiscountAmount) });
+  } else if (isPromoDiscount && order.discount > 0 && promoDiscountAmount === 0 && pointsDiscountAmount === 0) {
+    discountLines.push({ label: t("Promo Discount"), amount: formatDiscount(order.discount) });
+  }
+  if (discountLines.length === 0 && order.discount > 0) {
+    discountLines.push({ label: t("Discount"), amount: formatDiscount(order.discount) });
+  }
 
   return (
     <Dialog open={!!order} onOpenChange={(open) => { if (!open) onClose?.(); }}>
@@ -115,18 +145,12 @@ const IncomingOrderDialog = ({ order, isConfirming, onConfirm, onClose }: Incomi
                 <span dir="ltr">{formatEgp(order.tax)}</span>
               </div>
             )}
-            {order.groupOfferDiscount > 0 && (
-              <div className="flex items-center justify-between text-[#059B5A]">
-                <span>{t("App discount (offer)")}</span>
-                <span dir="ltr">-{formatEgp(order.groupOfferDiscount)}</span>
+            {discountLines.map((line) => (
+              <div key={line.label} className="flex items-center justify-between text-[#059B5A]">
+                <span>{line.label}</span>
+                <span dir="ltr">-{line.amount}</span>
               </div>
-            )}
-            {order.pointsDiscountAmount > 0 && (
-              <div className="flex items-center justify-between text-[#059B5A]">
-                <span>{t("Points Discount")}</span>
-                <span dir="ltr">-{formatEgp(order.pointsDiscountAmount)}</span>
-              </div>
-            )}
+            ))}
             {order.deliveryFee > 0 && (
               <div className="flex items-center justify-between">
                 <span>{t("Delivery Fee")}</span>

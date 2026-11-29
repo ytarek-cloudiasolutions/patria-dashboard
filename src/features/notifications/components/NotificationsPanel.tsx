@@ -96,6 +96,16 @@ const mapNotification = (n: any, idx: number): AppNotification => {
   };
 };
 
+interface OrderStatusUpdate {
+  _id?: unknown;
+  id?: unknown;
+  orderId?: unknown;
+  status?: unknown;
+}
+
+const isOrderStatusUpdate = (value: unknown): value is OrderStatusUpdate =>
+  typeof value === "object" && value !== null;
+
 interface NotificationsPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -145,9 +155,39 @@ const NotificationsPanel = ({ open, onOpenChange, onUnreadCountChange }: Notific
       setNotifications((prev) => [newNotif, ...prev.filter((n) => n.id !== newNotif.id)]);
     };
 
+    const removeOrderNotifications = (updated: unknown) => {
+      if (!isOrderStatusUpdate(updated)) return;
+      const orderIds = [updated?._id, updated?.id, updated?.orderId]
+        .filter((id): id is string | number => typeof id === "string" || typeof id === "number")
+        .map(String);
+      if (orderIds.length === 0) return;
+
+      setNotifications((prev) =>
+        prev.filter(
+          (notification) =>
+            notification.category !== "orders" ||
+            (!orderIds.includes(String(notification.id)) &&
+              (!notification.orderId || !orderIds.includes(notification.orderId))),
+        ),
+      );
+    };
+
+    const handleOrderStatusUpdated = (updated: unknown) => {
+      if (!isOrderStatusUpdate(updated)) return;
+      const status = String(updated?.status || "").toLowerCase();
+      if (!status || status === "pending") return;
+      removeOrderNotifications(updated);
+    };
+
     socket.on("newOrder", handleNewOrder);
+    socket.on("orderStatusUpdated", handleOrderStatusUpdated);
+    socket.on("orderUpdated", handleOrderStatusUpdated);
+    socket.on("orderDeleted", removeOrderNotifications);
     return () => {
       socket.off("newOrder", handleNewOrder);
+      socket.off("orderStatusUpdated", handleOrderStatusUpdated);
+      socket.off("orderUpdated", handleOrderStatusUpdated);
+      socket.off("orderDeleted", removeOrderNotifications);
     };
   }, []);
 
@@ -204,16 +244,19 @@ const NotificationsPanel = ({ open, onOpenChange, onUnreadCountChange }: Notific
   // actually cancels it — matching what the buttons say they do.
   const handleAcceptOrder = async (notification: AppNotification) => {
     const orderId = extractOrderId(notification);
-    if (orderId) {
-      try {
-        await updateOrderStatus(orderId, "confirmed");
-      } catch (err: any) {
-        showErrorToast(
-          err?.response?.data?.message || t("Failed to confirm order"),
-        );
-      }
+    if (!orderId) {
+      showErrorToast(t("Failed to confirm order"));
+      return;
     }
-    handleOpenOrderDetails(notification);
+
+    try {
+      await updateOrderStatus(orderId, "confirmed");
+      removeOne(notification.id);
+    } catch (err: any) {
+      showErrorToast(
+        err?.response?.data?.message || t("Failed to confirm order"),
+      );
+    }
   };
 
   const handleDeclineOrder = async (notification: AppNotification) => {

@@ -37,7 +37,6 @@ import { usePermissions } from "@/features/auth/hooks/usePermissions";
 import type { CreateOrderRequest } from "../store/orderTypes";
 import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
 import { getSocket } from "@/shared/lib/socket";
-import { playNotificationSound } from "@/shared/lib/notificationSound";
 
 const SOURCE_ICONS: Record<OrderSource, LucideIcon> = {
   application: Smartphone,
@@ -200,10 +199,7 @@ const OrdersPage = () => {
       }, 300);
     };
 
-    const handleNewOrder = () => {
-      playNotificationSound();
-      triggerDebouncedRefresh();
-    };
+    const handleNewOrder = () => triggerDebouncedRefresh();
 
     const handleOrderChange = () => {
       triggerDebouncedRefresh();

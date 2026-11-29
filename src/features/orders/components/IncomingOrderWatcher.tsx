@@ -5,9 +5,6 @@ import { getOrders, updateOrderStatus } from "../api/ordersApi";
 import { showErrorToast, showSuccessToast } from "@/shared/utils/toast";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import IncomingOrderDialog from "./IncomingOrderDialog";
-import OrderDetailsDialog from "./OrderDetailsDialog";
-import { mapOrder } from "../utils/orderMappers";
-import type { Order } from "../types";
 import { api } from "@/config/api";
 
 export interface IncomingOrder {
@@ -18,6 +15,11 @@ export interface IncomingOrder {
   subtotal: number;
   tax: number;
   deliveryFee: number;
+  discount: number;
+  discountType?: "fixed" | "percentage";
+  discountValue?: number;
+  discountSource?: "manual" | "coupon" | "offer" | "mixed" | null;
+  appDiscount: number;
   groupOfferDiscount: number;
   pointsDiscountAmount: number;
   total: number;
@@ -42,6 +44,11 @@ const mapIncomingOrder = (raw: any): IncomingOrder | null => {
     subtotal: raw.subtotal || 0,
     tax: raw.tax || 0,
     deliveryFee: raw.deliveryFee || 0,
+    discount: Number(raw.discount || raw.discountAmount || 0),
+    discountType: raw.discountType === "percentage" ? "percentage" : "fixed",
+    discountValue: Number(raw.discountValue) || 0,
+    discountSource: raw.discountSource || null,
+    appDiscount: Number(raw.appDiscount) || 0,
     groupOfferDiscount: raw.groupOfferDiscount || 0,
     pointsDiscountAmount: raw.pointsDiscountAmount || 0,
     total: raw.total || 0,
@@ -58,8 +65,6 @@ const IncomingOrderWatcher = () => {
   const { t } = useTranslation();
   const [queue, setQueue] = useState<IncomingOrder[]>([]);
   const [isConfirming, setIsConfirming] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [isOrderDetailsOpen, setIsOrderDetailsOpen] = useState(false);
 
   const current = queue[0] ?? null;
   const soundActiveRef = useRef(false);
@@ -171,19 +176,6 @@ const IncomingOrderWatcher = () => {
     try {
       await updateOrderStatus(current._id, "confirmed");
       showSuccessToast(t("Order confirmed"));
-
-      // Open OrderDetailsDialog for the confirmed order
-      try {
-        const fullRes = await api.get(`/orders/${current._id}`);
-        const rawOrder = fullRes.data?.data || fullRes.data?.order || fullRes.data;
-        if (rawOrder) {
-          setSelectedOrder(mapOrder(rawOrder));
-          setIsOrderDetailsOpen(true);
-        }
-      } catch {
-        // Fallback
-      }
-
       setQueue((prev) => prev.filter((o) => o._id !== current._id));
     } catch (err: any) {
       showErrorToast(err?.response?.data?.message || t("Failed to confirm order"));
@@ -194,7 +186,6 @@ const IncomingOrderWatcher = () => {
 
   const handleClose = () => {
     if (!current) return;
-    stopLoopingAlert();
     setQueue((prev) => prev.filter((o) => o._id !== current._id));
   };
 
@@ -205,12 +196,6 @@ const IncomingOrderWatcher = () => {
         isConfirming={isConfirming}
         onConfirm={handleConfirm}
         onClose={handleClose}
-      />
-      <OrderDetailsDialog
-        open={isOrderDetailsOpen}
-        order={selectedOrder}
-        onOpenChange={setIsOrderDetailsOpen}
-        onOrderUpdated={(updated) => setSelectedOrder(updated)}
       />
     </>
   );
