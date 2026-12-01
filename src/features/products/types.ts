@@ -60,6 +60,9 @@ export interface Ingredient {
   productType?: string;
   category?: string;
   categoryId?: string;
+  showInApp?: boolean;
+  showInPos?: boolean;
+  isInfiniteStock?: boolean;
 }
 
 
@@ -174,6 +177,9 @@ export interface IngredientFormData {
    * load — see ProductFormData.recipeFetchFailed for why this must block
    * sending `recipe` on save. */
   recipeFetchFailed?: boolean;
+  showInApp: boolean;
+  showInPos: boolean;
+  isInfiniteStock: boolean;
 }
 
 // --- Add Category form ------------------------------------------------------

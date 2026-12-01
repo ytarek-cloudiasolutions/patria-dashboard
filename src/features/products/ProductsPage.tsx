@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, ScanBarcode, Upload, Loader2, Coffee, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import HeaderLayout from "@/layouts/HeaderLayout";
@@ -30,6 +30,7 @@ import ScanProductDialog from "./components/ScanProductDialog";
 import WhatsAppOfferDialog from "./components/WhatsAppOfferDialog";
 import BulkAvailabilityDialog from "./components/BulkAvailabilityDialog";
 import { updateProduct as updateProductApi } from "./api/productsApi";
+import { getSocket } from "@/shared/lib/socket";
 
 import { formatUnit } from "./utils";
 import {
@@ -210,6 +211,67 @@ const ProductsPage = () => {
   const [selectedCategoryForProducts, setSelectedCategoryForProducts] = useState<Category | null>(null);
   const prevCreatingRef = useRef(false);
   const prevUpdatingRef = useRef(false);
+  const productsSocketDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const fetchCurrentProducts = useCallback(() => {
+    if (tab === "products") {
+      getProducts({
+        search: productSearch.trim() || undefined,
+        category: categoryFilter !== "all" ? categoryFilter : undefined,
+        page,
+        limit: 100,
+      });
+    } else if (tab === "recipes") {
+      getProducts({
+        search: ingredientSearch.trim() || undefined,
+        page,
+        limit: 100,
+      });
+    }
+  }, [tab, productSearch, categoryFilter, ingredientSearch, page, getProducts]);
+
+  const scheduleProductsRefresh = useCallback(() => {
+    if (productsSocketDebounceRef.current) {
+      clearTimeout(productsSocketDebounceRef.current);
+    }
+    productsSocketDebounceRef.current = setTimeout(fetchCurrentProducts, 300);
+  }, [fetchCurrentProducts]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    const handleProductUpdate = () => scheduleProductsRefresh();
+    const handleCategoryUpdate = () => {
+      getCategories();
+      scheduleProductsRefresh();
+    };
+
+    socket.on("connect", handleProductUpdate);
+    socket.on("productUpdated", handleProductUpdate);
+    socket.on("productCreated", handleProductUpdate);
+    socket.on("productDeleted", handleProductUpdate);
+    socket.on("inventoryUpdated", handleProductUpdate);
+    socket.on("stockUpdated", handleProductUpdate);
+    socket.on("availabilityUpdated", handleProductUpdate);
+    socket.on("categoryUpdated", handleCategoryUpdate);
+    socket.on("categoryCreated", handleCategoryUpdate);
+    socket.on("categoryDeleted", handleCategoryUpdate);
+
+    return () => {
+      if (productsSocketDebounceRef.current) {
+        clearTimeout(productsSocketDebounceRef.current);
+      }
+      socket.off("connect", handleProductUpdate);
+      socket.off("productUpdated", handleProductUpdate);
+      socket.off("productCreated", handleProductUpdate);
+      socket.off("productDeleted", handleProductUpdate);
+      socket.off("inventoryUpdated", handleProductUpdate);
+      socket.off("stockUpdated", handleProductUpdate);
+      socket.off("availabilityUpdated", handleProductUpdate);
+      socket.off("categoryUpdated", handleCategoryUpdate);
+      socket.off("categoryCreated", handleCategoryUpdate);
+      socket.off("categoryDeleted", handleCategoryUpdate);
+    };
+  }, [scheduleProductsRefresh, getCategories]);
 
   useEffect(() => {
     if (isAddProductOpen && products.length === 0) {
@@ -290,6 +352,9 @@ const ProductsPage = () => {
         productType: p.productType,
         category: p.category,
         categoryId: (p as any).categoryId || (categories.find((c) => c.name === p.category)?.id),
+        showInApp: p.showInApp ?? false,
+        showInPos: p.showInPos ?? false,
+        isInfiniteStock: p.isInfiniteStock ?? false,
       }));
   }, [products, tab, categories]);
 
@@ -562,6 +627,9 @@ const ProductsPage = () => {
     formData.append("unit", data.unit || "g");
     formData.append("productType", data.productType || "raw_material");
     formData.append("isIngredient", "true");
+    formData.append("showInApp", String(data.showInApp ?? false));
+    formData.append("showInPos", String(data.showInPos ?? false));
+    formData.append("isInfiniteStock", String(data.isInfiniteStock ?? false));
     formData.append("isExtra", String(Boolean(data.isExtra)));
     formData.append("extraQuantity", String(Number(data.extraQuantity ?? data.quantity) || 0));
     formData.append(

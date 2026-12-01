@@ -22,7 +22,7 @@ import type { Driver, DriverFormData, DriverStatus, Zone, ZoneOrder, ZoneOrderSt
 import { useLogistics } from "./hooks/useLogistics";
 import { useLocations } from "@/features/locations/hooks/useLocations";
 import type { DeliveryZone, ZonePoint } from "@/features/locations/types";
-import { dispatchOrder, forceEndDriverShift } from "./api/logisticsApi";
+import { dispatchOrder, endDriverShift } from "./api/logisticsApi";
 import { getSocket } from "@/shared/lib/socket";
 import type {
   CreateDriverRequest,
@@ -690,8 +690,16 @@ const LogisticsPage = () => {
 
     setEndingShiftDriverId(driverId);
     try {
-      const response = await forceEndDriverShift(driverId);
-      showSuccessToast(response.message || t("Shift ended successfully"));
+      const response = await endDriverShift(driverId);
+      const activeOrderCount = Number(response.data?.activeOrderCount) || 0;
+      const successMessage =
+        activeOrderCount > 0
+          ? t("Shift ended with {count} active orders to reassign.").replace(
+              "{count}",
+              String(activeOrderCount),
+            )
+          : response.message || t("Shift ended successfully");
+      showSuccessToast(successMessage);
       setForceEndingDriver(null);
       getDrivers();
       fetchOrders();

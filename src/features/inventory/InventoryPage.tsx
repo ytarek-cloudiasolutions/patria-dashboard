@@ -73,6 +73,9 @@ const InventoryPage = ({
   const [warehouseId, setWarehouseId] = useState(routeWarehouseId);
   const [prevRouteWarehouseId, setPrevRouteWarehouseId] = useState(routeWarehouseId);
   const [selectedCategory, setSelectedCategory] = useState("");
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const [isWarehouseDropdownOpen, setIsWarehouseDropdownOpen] = useState(false);
+  const [isBulkWarehouseDropdownOpen, setIsBulkWarehouseDropdownOpen] = useState(false);
   const [adjustments, setAdjustments] = useState<Record<string | number, number>>({});
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string | number>>(new Set());
   const [infiniteItemIds, setInfiniteItemIds] = useState<Set<string | number>>(new Set());
@@ -336,6 +339,11 @@ const InventoryPage = ({
 
   return (
     <section className="animate-in fade-in-50 duration-300">
+      {(isCategoryDropdownOpen ||
+        isWarehouseDropdownOpen ||
+        isBulkWarehouseDropdownOpen) && (
+        <div className="pointer-events-none fixed inset-0 z-60 bg-black/40" />
+      )}
       {/* Header */}
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         {isWarehouseRoute ? (
@@ -511,6 +519,7 @@ const InventoryPage = ({
             options={categoryOptions}
             selected={selectedCategory}
             onSelect={setSelectedCategory}
+            onOpenChange={setIsCategoryDropdownOpen}
             placeholder={t("All Categories")}
             align="start"
             className="h-12 w-full"
@@ -524,6 +533,7 @@ const InventoryPage = ({
               onSelect={(val) => {
                 if (!isWarehouseRoute) setWarehouseId(val);
               }}
+              onOpenChange={setIsWarehouseDropdownOpen}
               disabled={isWarehouseRoute}
               placeholder={t("All Warehouses")}
               align="start"
@@ -543,6 +553,7 @@ const InventoryPage = ({
             onSelectWarehouse={(val) => {
               if (!isWarehouseRoute) setWarehouseId(val);
             }}
+            onWarehouseOpenChange={setIsBulkWarehouseDropdownOpen}
             warehouseDisabled={isWarehouseRoute}
             onApply={handleApplyBulkQuantity}
             isLoading={loading.update}

@@ -50,7 +50,7 @@ const mapIncomingOrder = (raw: any): IncomingOrder | null => {
     discountSource: raw.discountSource || null,
     appDiscount: Number(raw.appDiscount) || 0,
     groupOfferDiscount: raw.groupOfferDiscount || 0,
-    pointsDiscountAmount: raw.pointsDiscountAmount || 0,
+    pointsDiscountAmount: Number(raw.pointsDiscountAmount) || 0,
     total: raw.total || 0,
   };
 };

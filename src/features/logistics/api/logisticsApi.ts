@@ -40,11 +40,22 @@ export const deleteDriver = async (
   return response.data;
 };
 
-export const forceEndDriverShift = async (
+export interface EndDriverShiftResponse {
+  message?: string;
+  data?: {
+    activeOrderCount?: number;
+    hadActiveOrders?: boolean;
+    deliveriesCompleted?: number;
+    hoursWorked?: number;
+    totalSalary?: number;
+  };
+}
+
+export const endDriverShift = async (
   id: string,
-): Promise<{ message?: string }> => {
-  const response = await api.post<{ message?: string }>(
-    `${BASE}/${id}/force-end-shift`,
+): Promise<EndDriverShiftResponse> => {
+  const response = await api.post<EndDriverShiftResponse>(
+    `${BASE}/${id}/end-shift`,
   );
   return response.data;
 };
@@ -71,7 +82,7 @@ export const logisticsApi = {
   createDriver,
   updateDriver,
   deleteDriver,
-  forceEndDriverShift,
+  endDriverShift,
   dispatchOrder,
 };
 

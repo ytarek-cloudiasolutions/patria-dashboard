@@ -68,6 +68,7 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Ending Shift...": "جارٍ إنهاء الوردية...",
   "Ending...": "جارٍ الإنهاء...",
   "Shift ended successfully": "تم إنهاء الوردية بنجاح",
+  "Shift ended with {count} active orders to reassign.": "تم إنهاء الوردية، وهناك {count} طلبات نشطة تحتاج إلى إعادة تعيين.",
   "Failed to force-end shift": "تعذر إنهاء الوردية بالقوة",
   Back: "رجوع",
   Save: "حفظ",

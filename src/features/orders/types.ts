@@ -71,6 +71,7 @@ export interface Order {
   discountValue?: number;
   discountSource?: "manual" | "coupon" | "offer" | "mixed" | null;
   appDiscount?: number;
+  pointsDiscountAmount?: number;
   /** Coupon/discount code typed in the call-center "New Order" wizard, forwarded to the backend for real validation+application. */
   discountCode?: string;
   deliveryFee: number;

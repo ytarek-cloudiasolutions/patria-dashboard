@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search, ChevronDown, ChevronUp, ChevronRight, Check, CornerDownRight, Trash2 } from "lucide-react";
+import { Search, ChevronDown, ChevronUp, ChevronRight, Check, CornerDownRight, Trash2, Eye } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -8,6 +8,7 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
+import { Checkbox } from "@/shared/components/ui/checkbox";
 import { Separator } from "@/shared/components/ui/separator";
 import { Textarea } from "@/shared/components/ui/textarea";
 import DefaultButton from "@/shared/components/DefaultButton";
@@ -44,6 +45,9 @@ const INITIAL_FORM: IngredientFormData = {
   isExtra: false,
   extraCategories: [],
   productType: "raw_material",
+  showInApp: false,
+  showInPos: false,
+  isInfiniteStock: false,
 };
 
 interface AddIngredientDialogProps {
@@ -152,6 +156,9 @@ const AddIngredientDialog = ({
             isExtra: editingIngredient.isExtra ?? false,
             extraCategories: initialExtraTargetIds,
             productType: editingIngredient.productType || "raw_material",
+            showInApp: editingIngredient.showInApp ?? false,
+            showInPos: editingIngredient.showInPos ?? false,
+            isInfiniteStock: editingIngredient.isInfiniteStock ?? false,
           }
         : INITIAL_FORM,
     );
@@ -551,6 +558,60 @@ const AddIngredientDialog = ({
                 onSelect={(value) => set("productType", value)}
                 className="mt-2"
               />
+            </div>
+
+            {/* Show in (Channels & Stock Visibility) */}
+            <div className="rounded-[16px] border border-[#CACBD4] bg-[#FAFAF7] px-6 py-4 flex flex-col gap-4">
+              <div className="flex items-center gap-1">
+                <Eye className="size-[18px] text-black" />
+                <span className="text-[12px] font-semibold text-black leading-6">
+                  {t("Show in")}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-[18px]">
+                <div className="flex items-center gap-1.5">
+                  <div className={cn("rounded-[10px] p-1 transition-colors", form.showInApp ? "bg-[#624F1C1A]" : "")}>
+                    <Checkbox
+                      id="ingredient-show-in-app"
+                      checked={form.showInApp}
+                      onCheckedChange={(checked) => set("showInApp", checked === true)}
+                      className="h-5 w-5 rounded-[5.99px] border-[#8F6900] cursor-pointer"
+                    />
+                  </div>
+                  <Label htmlFor="ingredient-show-in-app" className="text-[14px] font-semibold text-[#333333] tracking-[0.28px] cursor-pointer">
+                    {t("Application")}
+                  </Label>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <div className={cn("rounded-[10px] p-1 transition-colors", form.showInPos ? "bg-[#624F1C1A]" : "")}>
+                    <Checkbox
+                      id="ingredient-show-in-pos"
+                      checked={form.showInPos}
+                      onCheckedChange={(checked) => set("showInPos", checked === true)}
+                      className="h-5 w-5 rounded-[5.99px] border-[#8F6900] cursor-pointer"
+                    />
+                  </div>
+                  <Label htmlFor="ingredient-show-in-pos" className="text-[14px] font-semibold text-[#333333] tracking-[0.28px] cursor-pointer">
+                    {t("POS")}
+                  </Label>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <div className={cn("rounded-[10px] p-1 transition-colors", form.isInfiniteStock ? "bg-[#624F1C1A]" : "")}>
+                    <Checkbox
+                      id="ingredient-set-infinite-stock"
+                      checked={form.isInfiniteStock}
+                      onCheckedChange={(checked) => set("isInfiniteStock", checked === true)}
+                      className="h-5 w-5 rounded-[5.99px] border-[#8F6900] cursor-pointer"
+                    />
+                  </div>
+                  <Label htmlFor="ingredient-set-infinite-stock" className="text-[14px] font-semibold text-[#333333] tracking-[0.28px] cursor-pointer">
+                    {t("Set as Infinite stock")}
+                  </Label>
+                </div>
+              </div>
             </div>
 
             {/* Row 3: Description (EN) */}
