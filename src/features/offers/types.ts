@@ -39,6 +39,42 @@ export interface OfferProduct {
   price: number;
 }
 
+export interface ComboFixedItem {
+  id: string;
+  kind: "fixed";
+  productId: string;
+  quantity: number;
+}
+
+export interface ComboChoiceOption {
+  productId: string;
+  extraPrice: number;
+}
+
+export interface ComboChoiceGroup {
+  id: string;
+  kind: "choice";
+  title: string;
+  titleAr: string;
+  required: boolean;
+  options: ComboChoiceOption[];
+}
+
+export type ComboItem = ComboFixedItem | ComboChoiceGroup;
+
+export interface ComboDeal {
+  id: string;
+  name: string;
+  nameAr: string;
+  description: string;
+  descriptionAr: string;
+  price: number;
+  originalPrice?: number;
+  type: string;
+  items: ComboItem[];
+  isActive: boolean;
+}
+
 export interface OfferFormData {
   productName: string;
   description: string;
