@@ -1,5 +1,6 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { Fragment, useMemo, useState, type FormEvent } from "react";
 import {
+  ArrowLeftRight,
   Image as ImageIcon,
   Minus,
   Plus,
@@ -21,6 +22,8 @@ import type {
   ComboFixedItem,
   ComboItem,
 } from "../types";
+import { getComboPreviewProducts } from "../comboPreview";
+import { ComboThemeArtwork, ComboTypeBadge } from "./ComboThemeArtwork";
 
 interface CreateComboDialogProps {
   isOpen: boolean;
@@ -80,13 +83,18 @@ const fieldClassName =
 
 const Field = ({
   label,
+  required = false,
   children,
 }: {
   label: string;
+  required?: boolean;
   children: React.ReactNode;
 }) => (
   <label className="flex min-w-0 flex-1 flex-col gap-2 text-[12px] font-medium text-[#333333]">
-    <span>{label}</span>
+    <span>
+      {label}
+      {required && <span className="text-[#C90000]">*</span>}
+    </span>
     {children}
   </label>
 );
@@ -94,6 +102,11 @@ const Field = ({
 const formatPrice = (value: number) =>
   new Intl.NumberFormat("en-EG", {
     minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+
+const formatSavings = (value: number) =>
+  new Intl.NumberFormat("en-EG", {
     maximumFractionDigits: 2,
   }).format(value);
 
@@ -123,17 +136,10 @@ const ComboDialogContent = ({
       })),
     [products],
   );
-  const selectedProducts = useMemo(() => {
-    const ids = form.items.flatMap((item) =>
-      item.kind === "fixed"
-        ? [item.productId]
-        : item.options.map((option) => option.productId),
-    );
-    return ids
-      .map((id) => productsById.get(id))
-      .filter((product): product is Product => Boolean(product));
-  }, [form.items, productsById]);
-  const previewProduct = selectedProducts[0];
+  const previewProducts = useMemo(
+    () => getComboPreviewProducts(form.items, productsById),
+    [form.items, productsById],
+  );
   const price = Number(form.price);
   const originalPrice = Number(form.originalPrice);
 
@@ -167,9 +173,42 @@ const ComboDialogContent = ({
       title: "",
       titleAr: "",
       required: true,
+      quantity: 1,
       options: [],
     };
     updateForm("items", [...form.items, group]);
+  };
+
+  const toggleItemKind = (itemId: string) => {
+    setForm((current) => ({
+      ...current,
+      items: current.items.map((item) => {
+        if (item.id !== itemId) return item;
+        if (item.kind === "fixed") {
+          const product = productsById.get(item.productId);
+          return {
+            id: item.id,
+            kind: "choice",
+            title: product?.name ?? "",
+            titleAr: product?.nameAr ?? "",
+            required: true,
+            quantity: item.quantity,
+            options: item.productId
+              ? [{ productId: item.productId, extraPrice: 0 }]
+              : [],
+          };
+        }
+
+        const firstOption = item.options[0];
+        if (!firstOption) return item;
+        return {
+          id: item.id,
+          kind: "fixed",
+          productId: firstOption.productId,
+          quantity: item.quantity,
+        };
+      }),
+    }));
   };
 
   const removeItem = (itemId: string) => {
@@ -271,7 +310,7 @@ const ComboDialogContent = ({
 
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pb-5 sm:px-6">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Combo name *">
+              <Field label="Combo name" required>
                 <Input
                   value={form.name}
                   onChange={(event) => updateForm("name", event.target.value)}
@@ -279,7 +318,7 @@ const ComboDialogContent = ({
                   className={fieldClassName}
                 />
               </Field>
-              <Field label="Arabic name *">
+              <Field label="Arabic name" required>
                 <Input
                   dir="rtl"
                   value={form.nameAr}
@@ -309,7 +348,7 @@ const ComboDialogContent = ({
                   className={fieldClassName}
                 />
               </Field>
-              <Field label="Combo Price (EGP) *">
+              <Field label="Combo Price (EGP)" required>
                 <Input
                   type="number"
                   min="0.01"
@@ -336,7 +375,7 @@ const ComboDialogContent = ({
             </div>
 
             <div className="border-t border-[#E5E5E5] pt-4">
-              <Field label="Combo type *">
+              <Field label="Combo type" required>
                 <DropdownSelect
                   options={COMBO_TYPES}
                   selected={form.type}
@@ -354,28 +393,54 @@ const ComboDialogContent = ({
               <p className="mb-2 text-[11px] font-medium text-[#333333]">
                 Preview in app
               </p>
-              <div className="flex min-h-[170px] items-center justify-center rounded-xl bg-[#F5F2ED] p-4">
-                <div className="w-[172px] overflow-hidden rounded-[14px] border border-[#E5E5E5] bg-white p-2 shadow-lg">
-                  <div className="relative flex h-[82px] items-center justify-center gap-2 overflow-hidden rounded-[10px] bg-gradient-to-br from-[#A71E1A] to-[#725400]">
-                    {previewProduct?.imageUrl ? (
-                      <img
-                        src={previewProduct.imageUrl}
-                        alt=""
-                        className="size-[58px] rounded-lg border-2 border-white object-cover shadow-md"
-                      />
+              <div className="flex min-h-[230px] items-center justify-center rounded-xl bg-[#F5F2ED] p-4">
+                <div className="w-[250px] overflow-hidden rounded-[14px] border border-[#E5E5E5] bg-white p-2 shadow-lg">
+                  <div className="relative flex h-[108px] items-center justify-center overflow-hidden rounded-[10px]">
+                    <ComboThemeArtwork type={form.type} />
+                    {previewProducts.length > 0 ? (
+                      <div className="relative z-10 flex items-center justify-center">
+                        {previewProducts.map((entry, index) => (
+                          <Fragment key={`${entry.product.id}-${index}`}>
+                            <div
+                              className={`relative z-10 flex size-[58px] shrink-0 items-center justify-center rounded-lg border-2 border-white bg-[#F5F0EB] shadow-md ${
+                                index > 0 ? "-ml-2" : ""
+                              }`}
+                            >
+                              {entry.product.imageUrl ? (
+                                <img
+                                  src={entry.product.imageUrl}
+                                  alt=""
+                                  className="size-full rounded-md object-cover"
+                                />
+                              ) : (
+                                <ImageIcon className="size-7 text-[#8F6900]" />
+                              )}
+                              {entry.isCustomizable && (
+                                <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#CACBD4] bg-white px-2 py-0.5 text-[8px] font-semibold text-[#333333]">
+                                  Customizable
+                                </span>
+                              )}
+                            </div>
+                            {index < previewProducts.length - 1 && (
+                              <span className="relative z-20 -ml-2 flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#6B5945] text-[14px] font-bold text-white">
+                                +
+                              </span>
+                            )}
+                          </Fragment>
+                        ))}
+                      </div>
                     ) : (
-                      <ImageIcon className="size-8 text-white/75" />
+                      <ImageIcon className="relative z-10 size-8 text-white/75" />
                     )}
-                    <span className="absolute left-1/2 top-1/2 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#6B5945] text-[14px] font-bold text-white">
-                      +
-                    </span>
-                    {selectedProducts[1]?.imageUrl && (
-                      <img
-                        src={selectedProducts[1].imageUrl}
-                        alt=""
-                        className="size-[58px] rounded-lg border-2 border-white object-cover shadow-md"
-                      />
+                    {form.originalPrice && originalPrice > price && (
+                      <span className="absolute left-2 top-2 z-30 rounded-full bg-[#C90000] px-2.5 py-1 text-[9px] font-bold text-white">
+                        Save EGP {formatSavings(originalPrice - price)}
+                      </span>
                     )}
+                    <ComboTypeBadge
+                      type={form.type}
+                      className="absolute right-2 top-2 z-30 scale-75 origin-top-right"
+                    />
                   </div>
                   <p className="mt-2 truncate text-[11px] font-semibold text-[#333333]">
                     {form.name || "Combo name"}
@@ -405,7 +470,7 @@ const ComboDialogContent = ({
                 <span className="rounded-full border border-[#C7861E] px-2 py-0.5 text-[10px] font-semibold text-[#8F6900]">
                   {form.items.reduce(
                     (count, item) =>
-                      count + (item.kind === "fixed" ? item.quantity : 1),
+                      count + item.quantity,
                     0,
                   )}{" "}
                   items
@@ -494,9 +559,14 @@ const ComboDialogContent = ({
                           <Trash2 />
                         </Button>
                       </div>
-                      <p className="mt-2 text-[10px] font-medium text-[#8F6900]">
+                      <button
+                        type="button"
+                        onClick={() => toggleItemKind(item.id)}
+                        className="mt-2 flex w-full items-center gap-2 text-left text-[11px] font-medium text-[#8F6900] hover:text-[#725400]"
+                      >
+                        <ArrowLeftRight className="size-4 shrink-0" />
                         Let the customer choose instead of this product
-                      </p>
+                      </button>
                     </div>
                   ) : (
                     <div
@@ -535,7 +605,7 @@ const ComboDialogContent = ({
                       </div>
 
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <Field label="English Group title *">
+                        <Field label="English Group title" required>
                           <Input
                             value={item.title}
                             onChange={(event) =>
@@ -549,7 +619,7 @@ const ComboDialogContent = ({
                             className={fieldClassName}
                           />
                         </Field>
-                        <Field label="Arabic group title *">
+                        <Field label="Arabic group title" required>
                           <Input
                             dir="rtl"
                             value={item.titleAr}
@@ -669,6 +739,17 @@ const ComboDialogContent = ({
                           Add at least two products so the customer can choose.
                           Extra price is added on top of the combo price.
                         </p>
+                        <button
+                          type="button"
+                          onClick={() => toggleItemKind(item.id)}
+                          disabled={item.options.length === 0}
+                          className="flex w-full items-center gap-2 text-left text-[11px] font-medium text-[#8F6900] hover:text-[#725400] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <ArrowLeftRight className="size-4 shrink-0" />
+                          {item.options.length > 1
+                            ? "Use the first option as a fixed product"
+                            : "Make this a fixed product"}
+                        </button>
                       </div>
                     </div>
                   ),

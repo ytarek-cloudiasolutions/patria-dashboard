@@ -1,9 +1,19 @@
-import { useMemo, useState } from "react";
-import { CalendarDays, Package, SquarePen, Trash2, Users } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
+import {
+  Box,
+  CalendarDays,
+  Package,
+  SquarePen,
+  Tag,
+  Trash2,
+  Users,
+} from "lucide-react";
 import type { Product } from "@/features/products/types";
 import { Switch } from "@/shared/components/ui/switch";
 import DeleteDialog from "@/shared/components/DeleteDialog";
+import { getComboPreviewProducts } from "../comboPreview";
 import type { ComboDeal } from "../types";
+import { ComboThemeArtwork, ComboTypeBadge } from "./ComboThemeArtwork";
 
 interface ComboCardProps {
   combo: ComboDeal;
@@ -26,19 +36,10 @@ const ComboCard = ({
     [products],
   );
   const itemCount = combo.items.reduce(
-    (count, item) =>
-      count + (item.kind === "fixed" ? item.quantity : 1),
+    (count, item) => count + item.quantity,
     0,
   );
-  const previewProducts = combo.items.flatMap((item) =>
-    item.kind === "fixed"
-      ? [productsById.get(item.productId)].filter(
-          (product): product is Product => Boolean(product),
-        )
-      : item.options
-          .map((option) => productsById.get(option.productId))
-          .filter((product): product is Product => Boolean(product)),
-  );
+  const previewProducts = getComboPreviewProducts(combo.items, productsById);
   const itemSummary = combo.items
     .map((item) =>
       item.kind === "fixed"
@@ -51,41 +52,50 @@ const ComboCard = ({
   return (
     <>
       <article className="flex min-h-[370px] flex-col overflow-hidden rounded-[16px] border border-[#8B8B8B] bg-white shadow-sm">
-        <div className="relative flex h-[130px] shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-[#F5F0EA] to-[#725400]">
-          <div className="flex items-center justify-center">
-            {previewProducts.slice(0, 3).map((product, index) => (
-              <div
-                key={`${product.id}-${index}`}
-                className={`-ml-3 flex size-[76px] items-center justify-center overflow-hidden rounded-[14px] border-[3px] border-white bg-[#F5F0EB] shadow-md first:ml-0 ${
-                  index % 2 === 0 ? "rotate-[-5deg]" : "rotate-[5deg]"
-                }`}
-              >
-                {product.imageUrl ? (
-                  <img
-                    src={product.imageUrl}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <Package className="size-7 text-[#8F6900]" />
+        <div className="relative flex h-[160px] shrink-0 items-center justify-center overflow-hidden">
+          <ComboThemeArtwork type={combo.type} />
+          <div className="relative z-10 flex translate-y-2 items-center justify-center">
+            {previewProducts.map((entry, index) => (
+              <Fragment key={`${entry.product.id}-${index}`}>
+                <div
+                  className={`relative z-10 flex size-[76px] shrink-0 items-center justify-center overflow-visible rounded-[14px] border-[3px] border-white bg-[#F5F0EB] shadow-md ${
+                    index > 0 ? "-ml-3" : ""
+                  } ${index % 2 === 0 ? "rotate-[-5deg]" : "rotate-[5deg]"}`}
+                >
+                  {entry.product.imageUrl ? (
+                    <img
+                      src={entry.product.imageUrl}
+                      alt=""
+                      className="size-full rounded-[11px] object-cover"
+                    />
+                  ) : (
+                    <Package className="size-7 text-[#8F6900]" />
+                  )}
+                </div>
+                {index < previewProducts.length - 1 && (
+                  <span className="relative z-20 -ml-3 flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#6B5945] text-[15px] font-bold text-white">
+                    +
+                  </span>
                 )}
-              </div>
+              </Fragment>
             ))}
             {previewProducts.length === 0 && (
               <Package className="size-10 text-white/80" />
             )}
-            {previewProducts.length > 1 && (
-              <span className="relative -ml-3 flex size-7 items-center justify-center rounded-full border-2 border-white bg-[#6B5945] text-[15px] font-bold text-white">
-                +
-              </span>
-            )}
           </div>
-          <span className="absolute left-3 top-3 rounded-full border border-[#059B5A] bg-[#E2F4ED] px-2.5 py-1 text-[10px] font-semibold text-[#059B5A]">
+          <span
+            className={`absolute left-3 top-3 z-30 inline-flex items-center justify-center gap-1 rounded-[30px] px-3 py-1 text-[13px] font-semibold tracking-[0.26px] outline-1 outline-offset-[-1px] ${
+              combo.isActive
+                ? "bg-[#E2F4ED] text-[#059B5A] outline-[#059B5A]"
+                : "bg-[#DCDCDC] text-[#23252A] outline-[#8B8B8B]"
+            }`}
+          >
             {combo.isActive ? "Active" : "Inactive"}
           </span>
-          <span className="absolute right-3 top-3 rounded-full border border-[#8B8B8B] bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-[#333333]">
-            {combo.type}
-          </span>
+          <ComboTypeBadge
+            type={combo.type}
+            className="absolute right-3 top-3 z-30"
+          />
         </div>
 
         <div className="flex flex-1 flex-col justify-between gap-3 p-4">
@@ -112,21 +122,30 @@ const ComboCard = ({
               </div>
             </div>
 
-            <div className="mt-3 flex items-center gap-2 rounded-[9px] border border-[#E5E5E5] bg-[#FAFAF7] p-2 text-[11px] text-[#28293D]">
-              <CalendarDays className="size-4 shrink-0 text-black" />
-              <span>Always available</span>
+            <div className="mt-3 flex h-[56px] items-center gap-2 rounded-[9px] border border-[#E5E5E5] bg-[#FAFAF7] p-2 text-[#28293D]">
+              <CalendarDays className="size-6 shrink-0 text-black" />
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[11px]">Valid Period</span>
+                <span className="text-[13px] font-semibold">
+                  Always available
+                </span>
+              </div>
             </div>
             <p className="mt-2 truncate rounded-[8px] border border-[#E5E5E5] bg-[#FAFAF7] p-2 text-[10px] text-[#8B8B8B]">
               {itemSummary || "No products added"}
             </p>
 
-            <div className="mt-3 flex items-center justify-between text-[10px] font-semibold">
+            <div className="mt-3 flex items-center justify-between text-[11px] font-semibold">
               <span className="flex items-center gap-1 text-[#333333]">
-                <Package className="size-3.5" />
+                <Tag className="size-4" />
+                Type: <span className="text-[#8F6900]">{combo.type}</span>
+              </span>
+              <span className="flex items-center gap-1 text-[#333333]">
+                <Box className="size-4" />
                 Items: <span className="text-[#8F6900]">{itemCount}</span>
               </span>
               <span className="flex items-center gap-1 text-[#333333]">
-                <Users className="size-3.5" />
+                <Users className="size-4" />
                 Orders: <span className="text-[#8F6900]">0</span>
               </span>
             </div>

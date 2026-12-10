@@ -57,6 +57,7 @@ export interface ComboChoiceGroup {
   title: string;
   titleAr: string;
   required: boolean;
+  quantity: number;
   options: ComboChoiceOption[];
 }
 
