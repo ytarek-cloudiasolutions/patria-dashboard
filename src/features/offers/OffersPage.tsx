@@ -11,17 +11,41 @@ import { useTranslation } from "@/shared/i18n/useTranslation";
 import { useOffers } from "./hooks/useOffers";
 import PromotionsOverview from "./components/PromotionsOverview";
 import CashierDiscountsSection from "./components/CashierDiscountsSection";
-import type { Offer } from "./types";
+import CreateComboDialog from "./components/CreateComboDialog";
+import ComboCard from "./components/ComboCard";
+import type { ComboDeal, Offer } from "./types";
+import { useProducts } from "@/features/products";
+import type { Product } from "@/features/products/types";
 
-type OfferFilterTab = "offers" | "banners";
+type OfferFilterTab = "offers" | "banners" | "combos";
+
+const isComboProduct = (product: Product) => {
+  const productType = (product.productType || "").toLowerCase();
+  const category = (product.category || "").toLowerCase().trim();
+
+  return (
+    !product.isIngredient &&
+    productType !== "raw_material" &&
+    productType !== "service" &&
+    category !== "raw ingredients" &&
+    category !== "raw ingredient" &&
+    category !== "ingredients" &&
+    category !== "المكونات الخام"
+  );
+};
 
 const OffersPage = () => {
   const { t } = useTranslation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isBroadcastDialogOpen, setIsBroadcastDialogOpen] = useState(false);
   const [editingOffer, setEditingOffer] = useState<Offer | undefined>();
+  const [isComboDialogOpen, setIsComboDialogOpen] = useState(false);
+  const [editingCombo, setEditingCombo] = useState<ComboDeal | undefined>();
+  const [combos, setCombos] = useState<ComboDeal[]>([]);
+  const [comboProductSearch, setComboProductSearch] = useState("");
   const [broadcastOffer, setBroadcastOffer] = useState<Offer | undefined>();
   const [filterTab, setFilterTab] = useState<OfferFilterTab>("offers");
+  const { products, getProducts, isFetchingProducts } = useProducts();
 
   const {
     offers,
@@ -48,9 +72,45 @@ const OffersPage = () => {
     getOffersList();
   }, [getOffersList]);
 
+  useEffect(() => {
+    if (!isComboDialogOpen) {
+      if (combos.length > 0) {
+        getProducts({ page: 1, limit: 100 });
+      }
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      getProducts({
+        search: comboProductSearch.trim() || undefined,
+        page: 1,
+        limit: 100,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [comboProductSearch, combos.length, getProducts, isComboDialogOpen]);
+
+  const comboProducts = products.filter(isComboProduct);
+
   const handleOpenCreateDialog = () => {
     setEditingOffer(undefined);
     setIsDialogOpen(true);
+  };
+
+  const handleOpenCreateComboDialog = () => {
+    setEditingCombo(undefined);
+    setComboProductSearch("");
+    setIsComboDialogOpen(true);
+  };
+
+  const handleSaveCombo = (combo: ComboDeal) => {
+    setCombos((current) => {
+      const exists = current.some((existing) => existing.id === combo.id);
+      return exists
+        ? current.map((existing) => (existing.id === combo.id ? combo : existing))
+        : [combo, ...current];
+    });
+    setFilterTab("combos");
   };
 
   const handleEditOffer = (offer: Offer) => {
@@ -155,6 +215,7 @@ const OffersPage = () => {
 
   const offersCount = offers.filter((o) => !o.isBanner).length;
   const bannersCount = offers.filter((o) => o.isBanner).length;
+  const combosCount = combos.length;
   const filteredOffers = offers.filter((o) => {
     if (filterTab === "banners") return Boolean(o.isBanner);
     return !o.isBanner;
@@ -189,6 +250,15 @@ const OffersPage = () => {
           />
           <DefaultButton
             data={{
+              buttonText: t("Create Combo"),
+              onClick: handleOpenCreateComboDialog,
+              icon: <Plus className="size-4.5" />,
+              className:
+                "bg-[#F5F0EA] text-[#8F6900] hover:bg-[#ede7dd] active:scale-[0.98] transition-all duration-200",
+            }}
+          />
+          <DefaultButton
+            data={{
               buttonText: t("Create Offer"),
               onClick: handleOpenCreateDialog,
               icon: <Plus className="size-4.5 transition-transform duration-200 group-hover/create:rotate-90" />,
@@ -202,7 +272,7 @@ const OffersPage = () => {
 
       <CashierDiscountsSection />
 
-      <div className="mb-6 grid grid-cols-2 gap-1.5 border-b border-[#E5E5E5]">
+      <div className="mb-6 grid grid-cols-3 gap-1.5 border-b border-[#E5E5E5]">
         <TabItem
           value="offers"
           label={t("Offers")}
@@ -217,15 +287,62 @@ const OffersPage = () => {
           isActive={filterTab === "banners"}
           onClick={(v) => setFilterTab(v as OfferFilterTab)}
         />
+        <TabItem
+          value="combos"
+          label={t("Combos")}
+          count={combosCount}
+          isActive={filterTab === "combos"}
+          onClick={(v) => setFilterTab(v as OfferFilterTab)}
+        />
       </div>
 
-      <OffersOverView
-        offers={filteredOffers}
-        onStatusChange={handleStatusChange}
-        onEdit={handleEditOffer}
-        onDelete={handleDeleteOffer}
-        onBroadcast={handleBroadcast}
-      />
+      {filterTab === "combos" ? (
+        combos.length === 0 ? (
+          <div className="flex w-full flex-col items-center justify-center rounded-[16px] border border-[#E5E5E5] bg-white py-16 text-center shadow-xs">
+            <p className="text-[16px] font-semibold text-[#333333]">
+              {t("No combo deals yet")}
+            </p>
+            <p className="mt-1 text-[13px] text-[#8B8B8B]">
+              {t("Create a combo to bundle products into one deal")}
+            </p>
+          </div>
+        ) : (
+          <div className="grid w-full grid-cols-1 gap-[22px] sm:grid-cols-2 lg:grid-cols-3">
+            {combos.map((combo) => (
+              <ComboCard
+                key={combo.id}
+                combo={combo}
+                products={products}
+                onEdit={(comboToEdit) => {
+                  setEditingCombo(comboToEdit);
+                  setComboProductSearch("");
+                  setIsComboDialogOpen(true);
+                }}
+                onDelete={(comboId) =>
+                  setCombos((current) =>
+                    current.filter((entry) => entry.id !== comboId),
+                  )
+                }
+                onStatusChange={(comboId, isActive) =>
+                  setCombos((current) =>
+                    current.map((entry) =>
+                      entry.id === comboId ? { ...entry, isActive } : entry,
+                    ),
+                  )
+                }
+              />
+            ))}
+          </div>
+        )
+      ) : (
+        <OffersOverView
+          offers={filteredOffers}
+          onStatusChange={handleStatusChange}
+          onEdit={handleEditOffer}
+          onDelete={handleDeleteOffer}
+          onBroadcast={handleBroadcast}
+        />
+      )}
 
       <CreateOfferDialog
         isOpen={isDialogOpen}
@@ -239,6 +356,22 @@ const OffersPage = () => {
         isOpen={isBroadcastDialogOpen}
         onOpenChange={setIsBroadcastDialogOpen}
         offer={broadcastOffer}
+      />
+
+      <CreateComboDialog
+        isOpen={isComboDialogOpen}
+        onOpenChange={(open) => {
+          setIsComboDialogOpen(open);
+          if (!open) {
+            setEditingCombo(undefined);
+            setComboProductSearch("");
+          }
+        }}
+        products={comboProducts}
+        isLoadingProducts={isFetchingProducts}
+        onProductSearchChange={setComboProductSearch}
+        onSave={handleSaveCombo}
+        editingCombo={editingCombo}
       />
     </section>
   );

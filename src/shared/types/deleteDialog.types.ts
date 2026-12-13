@@ -3,6 +3,7 @@ export interface DeleteDialogProps {
   type:
     | "offer"
     | "banner"
+    | "combo"
     | "discount"
     | "notification"
     | "product"
