@@ -15,6 +15,15 @@ export interface GetProductsRequest {
   includeInactive?: boolean;
   /** "pos" — the POS's own sell screen: only active, showInPos products (backend-enforced). */
   context?: "pos";
+  /**
+   * "menu" — real sellable products only, "ingredient" — raw ingredients/
+   * recipes only (backend-enforced, same detection used across the app).
+   * Without this, pagination was computed over the raw mixed collection
+   * while the UI filtered ingredients out of each page client-side — a
+   * page of `limit` raw docs could be ALL ingredients, rendering as a
+   * blank page even though pagination said there was more to show.
+   */
+  productKind?: "menu" | "ingredient";
 }
 
 export interface GetProductsResponse {

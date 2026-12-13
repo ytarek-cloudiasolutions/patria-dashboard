@@ -29,7 +29,7 @@ import ImportDataDialog from "./components/ImportDataDialog";
 import ScanProductDialog from "./components/ScanProductDialog";
 import WhatsAppOfferDialog from "./components/WhatsAppOfferDialog";
 import BulkAvailabilityDialog from "./components/BulkAvailabilityDialog";
-import { updateProduct as updateProductApi } from "./api/productsApi";
+import { updateProduct as updateProductApi, getProducts as fetchProductsApi } from "./api/productsApi";
 import { getSocket } from "@/shared/lib/socket";
 
 import { formatUnit } from "./utils";
@@ -166,7 +166,7 @@ const ProductsPage = () => {
   // stale merged list from the last full fetch until the page was reloaded.
   useEffect(() => {
     if (prevUpdatingRef.current && !isUpdatingProduct && !productErrors.update && productSuccessMessage) {
-      getProducts({ search: productSearch.trim() || undefined, category: categoryFilter !== "all" ? categoryFilter : undefined, page, limit: 100 });
+      getProducts({ search: productSearch.trim() || undefined, category: categoryFilter !== "all" ? categoryFilter : undefined, page, limit: 100, productKind: "menu" });
     }
     prevUpdatingRef.current = isUpdatingProduct;
   }, [isUpdatingProduct, productErrors.update, productSuccessMessage, getProducts, productSearch, categoryFilter, page]);
@@ -179,12 +179,14 @@ const ProductsPage = () => {
           category: categoryFilter !== "all" ? categoryFilter : undefined,
           page,
           limit: 100,
+          productKind: "menu",
         });
       } else if (tab === "recipes") {
         getProducts({
           search: ingredientSearch.trim() || undefined,
           page,
           limit: 100,
+          productKind: "ingredient",
         });
       }
     }, 300);
@@ -220,12 +222,14 @@ const ProductsPage = () => {
         category: categoryFilter !== "all" ? categoryFilter : undefined,
         page,
         limit: 100,
+        productKind: "menu",
       });
     } else if (tab === "recipes") {
       getProducts({
         search: ingredientSearch.trim() || undefined,
         page,
         limit: 100,
+        productKind: "ingredient",
       });
     }
   }, [tab, productSearch, categoryFilter, ingredientSearch, page, getProducts]);
@@ -361,38 +365,46 @@ const ProductsPage = () => {
   // Feeds the "Select a reciepe" dropdown in the Add/Edit Product dialog's
   // recipe editor (both the product's own base recipe and each variant
   // option's recipe) — this must only offer actual ingredients to build a
-  // recipe FROM, not every menu item on the catalog. Was unfiltered (every
-  // product), unlike the near-identical filteredIngredients just above —
-  // which has the right predicate but is gated to the Recipes tab only, so
-  // it's empty whenever this dialog is actually open (Products tab).
-  const ingredientOptions = useMemo(() => {
-    return products
-      .filter((p) => {
-        const pType = (p.productType || "").toLowerCase();
-        const cat = (p.category || "").toLowerCase().trim();
-        return (
-          p.isIngredient ||
-          pType === "raw_material" ||
-          pType === "service" ||
-          cat === "raw ingredients" ||
-          cat === "raw ingredient" ||
-          cat === "ingredients" ||
-          cat === "المكونات الخام"
-        );
+  // recipe FROM, not every menu item on the catalog.
+  //
+  // This used to derive straight from `products` (the same array the
+  // current tab's paginated list renders from). That broke two things at
+  // once: the Products tab's own fetch had to keep asking the backend for
+  // EVERY product AND ingredient mixed together just so this dropdown had
+  // something to filter down to while on that tab — and because
+  // pagination.pages was then built from that raw mixed total while the
+  // visible list filtered ingredients back OUT for display, a `limit`-sized
+  // page of raw documents could be made up entirely of ingredients,
+  // rendering as a blank page of products even though pagination said
+  // there was more to show (that's the "page 1/2 empty, page 3 has
+  // products" bug). Fetched independently here instead, straight from the
+  // backend's own productKind=ingredient filter, so it stays populated no
+  // matter which tab/page is currently loaded into `products`.
+  const [recipeIngredientSource, setRecipeIngredientSource] = useState<Product[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetchProductsApi({ productKind: "ingredient", limit: 100, includeInactive: true })
+      .then((res) => {
+        if (!cancelled) setRecipeIngredientSource((res.products || []) as Product[]);
       })
-      .map((p) => ({
-        id: p.id,
-        name: p.name,
-        description: p.description || "",
-        imageUrl: p.imageUrl,
-        price: p.price,
-        quantity: p.quantity ?? 0,
-        unit: formatUnit(p.unit),
-        isExtra: p.isExtra ?? false,
-        extraTargetProductIds: p.extraTargetProductIds || [],
-        barcode: p.barcode || "",
-      }));
-  }, [products]);
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const ingredientOptions = useMemo(() => {
+    return recipeIngredientSource.map((p) => ({
+      id: p.id,
+      name: p.name,
+      description: p.description || "",
+      imageUrl: p.imageUrl,
+      price: p.price,
+      quantity: p.quantity ?? 0,
+      unit: formatUnit(p.unit),
+      isExtra: p.isExtra ?? false,
+      extraTargetProductIds: p.extraTargetProductIds || [],
+      barcode: p.barcode || "",
+    }));
+  }, [recipeIngredientSource]);
 
   const filteredCategories = useMemo(() => {
     if (!categorySearch.trim()) return categories;
@@ -442,7 +454,7 @@ const ProductsPage = () => {
       setIsBulkAvailabilityOpen(false);
       setSelectedProductIds([]);
       setSelectedIngredientIds([]);
-      getProducts({ search: productSearch.trim() || undefined, category: categoryFilter !== "all" ? categoryFilter : undefined, page, limit: 100 });
+      getProducts({ search: productSearch.trim() || undefined, category: categoryFilter !== "all" ? categoryFilter : undefined, page, limit: 100, productKind: "menu" });
     } catch (err: any) {
       showErrorToast(err?.response?.data?.message || t("Failed to update product availability"));
     } finally {
@@ -736,7 +748,7 @@ const ProductsPage = () => {
         showSuccessToast(t(`Imported ${created} product(s)`));
       }
       setIsImportOpen(false);
-      getProducts({ page: 1, limit: 100 });
+      getProducts({ page: 1, limit: 100, productKind: tab === "recipes" ? "ingredient" : "menu" });
     } catch (err: any) {
       showErrorToast(err?.response?.data?.message || t("Failed to import products"));
     } finally {
