@@ -19,6 +19,16 @@ export const mapOrderStatus = (
   if (ds === "picked up" || ds === "delivering" || ds === "near customer") {
     return "On The Way";
   }
+  // "Picking Up" is set the instant a driver is DISPATCHED (dispatchDriver),
+  // before they've actually picked anything up — falling through to the
+  // generic `status === "ready"` case below showed "On The Way" the moment
+  // a driver was merely assigned, with no way to tell that apart from the
+  // driver actually being out delivering. Keep it at "Preparing" (no
+  // dedicated "Assigned" status exists in this screen's vocabulary) until
+  // the driver reports an actual "Picked Up"/"Delivering" step above.
+  if (ds === "picking up") {
+    return "Preparing";
+  }
   switch (status) {
     case "pending":
       return "Pending";
