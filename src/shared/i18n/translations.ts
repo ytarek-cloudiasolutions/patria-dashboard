@@ -1313,6 +1313,7 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   // POS — product grid
   "No products found": "لا توجد منتجات",
   "Try a different category or search term.": "جرّب فئة أو كلمة بحث مختلفة.",
+  "Loading products...": "جارٍ تحميل المنتجات...",
   "Low - 7": "منخفض - ٧",
   "In cart": "في السلة",
   Add: "إضافة",
@@ -1360,10 +1361,17 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   // POS — shift summary
   "Shift Summary": "ملخص الوردية",
   "Number of Orders": "عدد الطلبات",
+  "Total Discounts": "إجمالي الخصومات",
+  "Total Delivery (App & Call)": "إجمالي التوصيل (التطبيق والاتصال)",
+  "Expected cash in the register": "النقد المتوقع في الصندوق",
+  Instapay: "إنستا باي",
+  "Failed to load shift summary": "تعذر تحميل ملخص الوردية",
 
   // POS — select staff
   "Select Staff": "اختر موظفًا",
   "Remaining amount": "المبلغ المتبقي",
+  "Failed to load staff": "تعذر تحميل الموظفين",
+  "Failed to load employee account balances": "تعذر تحميل أرصدة حسابات الموظفين",
   "Staff Name": "اسم الموظف",
   "Select Position": "اختر المنصب",
   "Confirm Order": "تأكيد الطلب",
@@ -1373,6 +1381,7 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "days left": "يوم متبقٍ",
   Remaining: "المتبقي",
   "pay book": "سجل الدفع",
+  "InstaPay": "إنستا باي",
   Pay: "دفع",
   Card: "بطاقة",
 

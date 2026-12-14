@@ -79,7 +79,7 @@ const PosPage = () => {
   const navigate = useNavigate();
 
   // Backend data
-  const { products, getProducts } = useProducts();
+  const { products, getProducts, loading: productsLoading } = useProducts();
   const { categories, getCategories } = useCategories();
   const { createNewOrder, isCreatingOrder, successMessage, errors } = useOrders();
   const { tables, getTables } = useTables();
@@ -105,6 +105,7 @@ const PosPage = () => {
   // Menu browsing
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
+  const [isProductsRequestPending, setProductsRequestPending] = useState(false);
 
   // Terminal chrome
   const [isOpenShiftDialogOpen, setIsOpenShiftDialogOpen] = useState(false);
@@ -167,6 +168,7 @@ const PosPage = () => {
     orderNumber: string;
     totalAmount: number;
     customerName: string;
+    customerLabel?: string;
     customerPhone?: string;
     orderType: string;
     selectedTable: string;
@@ -186,6 +188,7 @@ const PosPage = () => {
   const [isEmployeeAccountsOpen, setEmployeeAccountsOpen] = useState(false);
   const [isPaymentRegOpen, setPaymentRegOpen] = useState(false);
   const [payAccount, setPayAccount] = useState<EmployeeAccount | null>(null);
+  const [employeeAccountsRefreshKey, setEmployeeAccountsRefreshKey] = useState(0);
   const [isPendingOpen, setPendingOpen] = useState(false);
   const [isAvailabilityOpen, setIsAvailabilityOpen] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
@@ -302,6 +305,7 @@ const PosPage = () => {
   const productsDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const debouncedFetchProducts = useCallback(() => {
     if (productsDebounceRef.current) clearTimeout(productsDebounceRef.current);
+    setProductsRequestPending(true);
     productsDebounceRef.current = setTimeout(() => {
       const params: Record<string, any> = { limit: 100, context: "pos" };
       if (search.trim()) {
@@ -320,6 +324,10 @@ const PosPage = () => {
       getProducts(params);
     }, 300);
   }, [search, activeCategory, categories, getProducts]);
+
+  useEffect(() => {
+    if (!productsLoading.fetch) setProductsRequestPending(false);
+  }, [productsLoading.fetch]);
 
   // 300ms debounced categories refresh
   const categoriesDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1223,13 +1231,15 @@ const PosPage = () => {
     discountInfo?: { name: string; value: number; discountAmount: number } | null,
     mode: "order" | "payment" = "payment",
     receiptPricing?: PosReceiptPricing,
+    receiptRecipient?: { label: string; name: string },
   ) => {
     const generatedNum = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
     setOrderNumber(generatedNum);
     setOrderConfirmedData({
       orderNumber: generatedNum,
       totalAmount: receiptPricing?.total ?? finalTotal,
-      customerName: customer || "Walk-in Customer",
+      customerName: receiptRecipient?.name || customer || "Walk-in Customer",
+      customerLabel: receiptRecipient?.label,
       customerPhone: customerPhone || undefined,
       orderType,
       selectedTable: resolvedTable,
@@ -1437,6 +1447,7 @@ const PosPage = () => {
 
   const confirmStaffOrder = async (data: StaffOrderConfirmationData) => {
     setSelectStaffOpen(false);
+    const receiptRecipient = { label: "Employee", name: data.staffName };
 
     if (!validateOrderRequirements("checkout")) return;
 
@@ -1485,7 +1496,14 @@ const PosPage = () => {
     if (data.discountType === "without_discount") {
       setShiftOrders((prev) => [...prev, { method: "cash" as PaymentMethod, total: totals.total }]);
       showSuccessToast(t("Deducted from employee account"));
-      finishWithReceipt("employee_account", totals.total, null);
+      finishWithReceipt(
+        "employee_account",
+        totals.total,
+        null,
+        "payment",
+        undefined,
+        receiptRecipient,
+      );
       return;
     }
 
@@ -1509,11 +1527,18 @@ const PosPage = () => {
             ? `${t("Deducted from employee account")} (${data.discountValue}% ${t("discount applied")})`
             : `${t("Deducted from employee account")} (${discountAmount.toFixed(2)} EGP ${t("discount applied")})`
         );
-        finishWithReceipt("employee_account", finalTotal, {
-          name: `${t("Employee Discount")} (${data.staffName})`,
-          value: data.discountValue,
-          discountAmount,
-        });
+        finishWithReceipt(
+          "employee_account",
+          finalTotal,
+          {
+            name: `${t("Employee Discount")} (${data.staffName})`,
+            value: data.discountValue,
+            discountAmount,
+          },
+          "payment",
+          undefined,
+          receiptRecipient,
+        );
       } else {
         // Pending manager approval — the order is already placed and billed
         // to the staff member's account at its full (undiscounted) price;
@@ -1521,7 +1546,14 @@ const PosPage = () => {
         // from the Discount Requests panel.
         setShiftOrders((prev) => [...prev, { method: "cash" as PaymentMethod, total: totals.total }]);
         showSuccessToast(t("Order placed — discount awaiting manager approval"));
-        finishWithReceipt("employee_account", totals.total, null);
+        finishWithReceipt(
+          "employee_account",
+          totals.total,
+          null,
+          "payment",
+          undefined,
+          receiptRecipient,
+        );
       }
     } catch (err: any) {
       showErrorToast(
@@ -1531,7 +1563,14 @@ const PosPage = () => {
       // receipt at full price rather than leaving the cashier stuck with a
       // placed order and no confirmation screen.
       setShiftOrders((prev) => [...prev, { method: "cash" as PaymentMethod, total: totals.total }]);
-      finishWithReceipt("employee_account", totals.total, null);
+      finishWithReceipt(
+        "employee_account",
+        totals.total,
+        null,
+        "payment",
+        undefined,
+        receiptRecipient,
+      );
     }
   };
 
@@ -1560,7 +1599,6 @@ const PosPage = () => {
 
   const payEmployeeAccount = (account: EmployeeAccount) => {
     setPayAccount(account);
-    setEmployeeAccountsOpen(false);
     setPaymentRegOpen(true);
   };
 
@@ -1599,6 +1637,7 @@ const PosPage = () => {
     }
 
     if (settledTotal > 0) {
+      setEmployeeAccountsRefreshKey((key) => key + 1);
       showSuccessToast(
         `Settled EGP ${settledTotal.toFixed(2)} of ${account.name}'s account (${method})`,
       );
@@ -1608,8 +1647,6 @@ const PosPage = () => {
       );
     }
 
-    // Force EmployeeAccountsDialog to refetch fresh balances next time it opens.
-    setEmployeeAccountsOpen(false);
   };
 
   const selectPendingOrder = (order: PendingOrder) => {
@@ -1890,6 +1927,7 @@ const PosPage = () => {
           <ProductGrid
             products={filteredProducts}
             cartProductIds={cartProductIds}
+            isLoading={isProductsRequestPending || productsLoading.fetch}
             onSelectProduct={openCustomize}
           />
         </div>
@@ -1930,8 +1968,9 @@ const PosPage = () => {
         items={cartItems}
         totals={totals}
         discountInfo={appliedDiscountInfo}
-        customerName={customer || undefined}
+        customerName={orderConfirmedData?.customerName || customer || undefined}
         customerPhone={customerPhone || undefined}
+        customerLabel={orderConfirmedData?.customerLabel}
         onOpenChange={handleReceiptClose}
       />
 
@@ -1944,6 +1983,7 @@ const PosPage = () => {
         orderNumber={orderConfirmedData?.orderNumber || orderNumber}
         totalAmount={orderConfirmedData?.totalAmount || totals.total}
         customerName={orderConfirmedData?.customerName || customer || "Walk-in Customer"}
+        customerLabel={orderConfirmedData?.customerLabel}
         customerPhone={orderConfirmedData?.customerPhone || customerPhone || undefined}
         orderType={orderConfirmedData?.orderType || orderType}
         selectedTable={orderConfirmedData?.selectedTable || resolvedTable}
@@ -1969,13 +2009,13 @@ const PosPage = () => {
 
       <EmployeeAccountsDialog
         open={isEmployeeAccountsOpen}
+        refreshKey={employeeAccountsRefreshKey}
         onOpenChange={setEmployeeAccountsOpen}
         onPay={payEmployeeAccount}
       />
 
       <PaymentRegistrationDialog
         open={isPaymentRegOpen}
-        account={payAccount}
         onOpenChange={setPaymentRegOpen}
         onConfirm={handleConfirmPaymentRegistration}
       />

@@ -250,14 +250,25 @@ const PosSidebar = ({
           <span className="whitespace-nowrap">{t("Employees accounts")}</span>
         </button>
 
-        {/* Close Register */}
-        <button
-          className="group flex h-[40px] w-full items-center justify-center gap-2.5 rounded-[5px] bg-[#C90000] px-3 text-[12px] font-semibold uppercase leading-6 text-white cursor-pointer whitespace-nowrap transition-all duration-200 hover:bg-[#B30000] active:scale-98 hover:shadow-xs"
-          onClick={onCloseRegister}
-        >
-          <Lock className="size-[18px] text-white shrink-0 transition-transform duration-200 group-hover:scale-110" />
-          <span className="whitespace-nowrap">{t("CLOSE REGISTER")}</span>
-        </button>
+        <div className="flex h-[40px] items-stretch gap-2">
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            aria-label={language === "en" ? "Switch to Arabic" : "Switch to English"}
+            title={language === "en" ? "Switch to Arabic" : "Switch to English"}
+            className="flex w-[40px] shrink-0 items-center justify-center rounded-[5px] bg-[#8F6900] text-[14px] font-semibold text-white transition-colors hover:bg-[#725400] active:scale-95"
+          >
+            {language === "en" ? "ع" : "A"}
+          </button>
+          <button
+            type="button"
+            className="group flex min-w-0 flex-1 items-center justify-center gap-2.5 rounded-[5px] bg-[#C90000] px-3 text-[12px] font-semibold uppercase leading-6 text-white cursor-pointer whitespace-nowrap transition-all duration-200 hover:bg-[#B30000] active:scale-98 hover:shadow-xs"
+            onClick={onCloseRegister}
+          >
+            <Lock className="size-[18px] text-white shrink-0 transition-transform duration-200 group-hover:scale-110" />
+            <span className="whitespace-nowrap">{t("CLOSE REGISTER")}</span>
+          </button>
+        </div>
 
         {/* Back to Dashboard */}
         <button

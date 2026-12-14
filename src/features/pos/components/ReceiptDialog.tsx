@@ -26,6 +26,7 @@ type ReceiptDialogProps = {
     value: number;
     amount: number;
   } | null;
+  customerLabel?: string;
   onOpenChange: (open: boolean) => void;
 };
 
@@ -43,6 +44,7 @@ const ReceiptDialog = ({
   customerName,
   customerPhone,
   discountInfo,
+  customerLabel,
   onOpenChange,
 }: ReceiptDialogProps) => {
   const { t } = useTranslation();
@@ -72,6 +74,7 @@ const ReceiptDialog = ({
       orderType: orderType === "dine-in" ? "dine-in" : "takeaway",
       tableNumber: table,
       customerName: customerName,
+      customerLabel,
       customerPhone: customerPhone,
       paymentMethod: "Cash",
       status: "paid",

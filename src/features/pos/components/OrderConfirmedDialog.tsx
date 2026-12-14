@@ -20,6 +20,7 @@ export type OrderConfirmedDialogProps = {
   orderNumber: string;
   totalAmount: number;
   customerName?: string;
+  customerLabel?: string;
   customerPhone?: string;
   orderType?: string;
   selectedTable?: string;
@@ -42,6 +43,7 @@ const OrderConfirmedDialog = ({
   orderNumber,
   totalAmount,
   customerName = "Walk-in Customer",
+  customerLabel,
   customerPhone,
   orderType = "dine-in",
   selectedTable = "",
@@ -111,6 +113,7 @@ const OrderConfirmedDialog = ({
       orderType: orderType === "dine-in" ? "dine-in" : "takeaway",
       tableNumber: selectedTable || "",
       customerName: customerName,
+      customerLabel,
       customerPhone: customerPhone,
       paymentMethod: paymentMethod,
       status: "paid",

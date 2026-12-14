@@ -1,4 +1,4 @@
-import { Plus, TrendingDown } from "lucide-react";
+import { LoaderCircle, Plus, TrendingDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/shared/i18n/useTranslation";
@@ -8,15 +8,30 @@ import { formatEgpAmount } from "../utils";
 type ProductGridProps = {
   products: PosProduct[];
   cartProductIds: string[];
+  isLoading?: boolean;
   onSelectProduct: (product: PosProduct) => void;
 };
 
 const ProductGrid = ({
   products,
   cartProductIds,
+  isLoading = false,
   onSelectProduct,
 }: ProductGridProps) => {
   const { t } = useTranslation();
+
+  if (isLoading) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-[240px] flex-col items-center justify-center gap-3 text-[#8F6900]"
+      >
+        <LoaderCircle className="size-8 animate-spin" aria-hidden="true" />
+        <span className="text-[14px] font-medium text-[#595959]">{t("Loading products...")}</span>
+      </div>
+    );
+  }
 
   if (products.length === 0) {
     return (
@@ -52,10 +67,8 @@ const ProductGrid = ({
               soldOut
                 ? "cursor-not-allowed opacity-60"
                 : "cursor-pointer hover:shadow-md hover:-translate-y-1",
-              isInCart
-                ? "border-2 border-[#8F6900]"
-                : "border-2 border-[#E5E5E5]",
-              !soldOut && !isInCart && "hover:border-[#8F6900]/50",
+              "shadow-sm",
+              isInCart && "shadow-[0_0_0_2px_#8F6900]",
             )}
             onClick={select}
             onKeyDown={(event) => {
@@ -77,7 +90,7 @@ const ProductGrid = ({
                 src={product.imageUrl}
                 alt={product.name}
                 loading="lazy"
-                className="size-full rounded-t-[24px] rounded-b-[5px] object-cover transition-transform duration-300 group-hover:scale-105"
+                className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
             </div>
 
