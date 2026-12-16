@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { cn } from "@/lib/utils";
 import { Thumb } from "./Thumb";
@@ -96,8 +96,10 @@ export const ProductOrderCard = ({
       </div>
 
       <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 pr-1">
-        {loading && products.length === 0 ? (
-          <p className="text-center text-sm text-[#8B8B8B] py-6">{t("Loading...")}</p>
+        {loading ? (
+          <div className="flex h-40 items-center justify-center">
+            <Loader2 className="size-8 animate-spin text-primary" />
+          </div>
         ) : visible.length === 0 ? (
           <p className="text-center text-sm text-[#8B8B8B] py-6">
             {t("No products found")}

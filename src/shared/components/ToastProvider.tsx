@@ -79,7 +79,7 @@ const ToastProvider = ({ children }: ToastProviderProps) => {
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="fixed right-4 top-4 z-[100] flex w-[min(420px,calc(100vw-2rem))] flex-col gap-3"
+        className="pointer-events-none fixed right-4 top-4 z-[100] flex w-[min(420px,calc(100vw-2rem))] flex-col gap-3"
       >
         {toasts.map((toast) => {
           const styles = toastStyles[toast.variant];
@@ -89,7 +89,7 @@ const ToastProvider = ({ children }: ToastProviderProps) => {
               key={toast.id}
               role="status"
               className={cn(
-                "flex items-start gap-3 rounded-[8px] border px-4 py-3 shadow-lg",
+                "pointer-events-auto flex items-start gap-3 rounded-[8px] border px-4 py-3 shadow-lg",
                 styles.className,
               )}
             >
@@ -106,7 +106,7 @@ const ToastProvider = ({ children }: ToastProviderProps) => {
                 type="button"
                 onClick={() => removeToast(toast.id)}
                 aria-label="Dismiss notification"
-                className="mt-0.5 shrink-0 rounded-full p-1 transition-colors hover:bg-black/5"
+                className="mt-0.5 shrink-0 cursor-pointer rounded-full p-1 transition-colors hover:bg-black/5"
               >
                 <X size={16} />
               </button>

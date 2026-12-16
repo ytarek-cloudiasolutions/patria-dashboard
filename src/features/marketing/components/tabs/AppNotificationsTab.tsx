@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { Tablet } from "lucide-react";
 import { AudienceFilterCard } from "../common/AudienceFilterCard";
 import type { AudienceCriteria, PushNotificationDraft } from "../../types";
-import marketingApi, { type AudienceSegmentCounts, type BackendGender } from "../../api/marketingApi";
+import marketingApi, {
+  getMarketingErrorMessage,
+  type AudienceSegmentCounts,
+  type BackendGender,
+} from "../../api/marketingApi";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
 
@@ -69,8 +73,7 @@ export const AppNotificationsTab = () => {
         setDraft((prev) => ({ ...prev, title: "", message: "" }));
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : undefined;
-      showErrorToast(message || t("Failed to send notification"));
+      showErrorToast(getMarketingErrorMessage(err, t("Failed to send notification")));
     } finally {
       setIsSending(false);
     }
@@ -81,20 +84,23 @@ export const AppNotificationsTab = () => {
       showErrorToast(t("Please enter a valid phone number."));
       return;
     }
+    if (!draft.message.trim()) {
+      showErrorToast(t("Please enter a message before sending a test."));
+      return;
+    }
     setIsSendingTest(true);
     try {
       await marketingApi.testSend({
         channel: "app",
         phone: draft.testPhone.trim(),
-        title: draft.title.trim() || "Test",
-        message: draft.message.trim() || "Test notification",
+        title: draft.title.trim() || undefined,
+        message: draft.message.trim(),
       });
       showSuccessToast(
         t("Test notification sent successfully to {phone}").replace("{phone}", draft.testPhone)
       );
     } catch (err: unknown) {
-      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      showErrorToast(message || t("Failed to send test notification"));
+      showErrorToast(getMarketingErrorMessage(err, t("Failed to send test notification")));
     } finally {
       setIsSendingTest(false);
     }
