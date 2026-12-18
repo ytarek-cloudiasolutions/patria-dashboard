@@ -76,7 +76,7 @@ const AuditCardRow = ({ log }: { log: ApiAuditLog }) => {
       <p className="truncate font-mono text-[12px] text-[#28293D]">
         {log.targetType}: {log.targetLabel}
       </p>
-      {log.details && <p className="mt-1 font-mono text-[11px] text-[#8B8B8B]">{log.details}</p>}
+      {log.details && <p className="mt-1 break-words font-mono text-[11px] text-[#8B8B8B]">{log.details}</p>}
     </div>
   );
 };
@@ -85,15 +85,20 @@ const AuditLogsSection = () => {
   const { t } = useTranslation();
   const [logs, setLogs] = useState<ApiAuditLog[]>([]);
   const [loading, setLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const load = useCallback(() => {
     setLoading(true);
     api
-      .get("/system/audit-logs", { params: { limit: 50 } })
-      .then(({ data }) => setLogs(data?.data ?? []))
+      .get("/system/audit-logs", { params: { limit: 50, page: currentPage } })
+      .then(({ data }) => {
+        setLogs(data?.data ?? []);
+        setTotalPages(data?.pagination?.totalPages ?? 1);
+      })
       .catch(() => setLogs([]))
       .finally(() => setLoading(false));
-  }, []);
+  }, [currentPage]);
 
   useEffect(() => {
     load();
@@ -132,33 +137,40 @@ const AuditLogsSection = () => {
           </div>
 
           {/* Desktop table */}
-          <div className="hidden md:block **:data-[slot=table-container]:rounded-none **:data-[slot=table-container]:border-0">
-            <Table className="border-0">
+          <div className="hidden min-w-0 md:block **:data-[slot=table-container]:rounded-none **:data-[slot=table-container]:border-0">
+            <Table className="w-full table-fixed border-0">
+              <colgroup>
+                <col className="w-[19%]" />
+                <col className="w-[18%]" />
+                <col className="w-[15%]" />
+                <col className="w-[24%]" />
+                <col className="w-[24%]" />
+              </colgroup>
               <TableHeader className="bg-white [&_tr:hover]:bg-white">
                 <TableRow className="relative after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-[#E5E5E5]">
-                  <TableHead className="ps-6 py-4 text-start">{t("EVENT TIMESTAMP")}</TableHead>
-                  <TableHead className="px-6 py-4">{t("ADMIN")}</TableHead>
-                  <TableHead className="px-6 py-4">{t("TYPE")}</TableHead>
-                  <TableHead className="px-6 py-4">{t("TARGET")}</TableHead>
-                  <TableHead className="pe-6 py-4 text-end">{t("DETAILS")}</TableHead>
+                  <TableHead className="px-2 py-4 text-start whitespace-normal">{t("EVENT TIMESTAMP")}</TableHead>
+                  <TableHead className="px-2 py-4 whitespace-normal">{t("ADMIN")}</TableHead>
+                  <TableHead className="px-2 py-4 whitespace-normal">{t("TYPE")}</TableHead>
+                  <TableHead className="px-2 py-4 whitespace-normal">{t("TARGET")}</TableHead>
+                  <TableHead className="px-2 py-4 whitespace-normal">{t("DETAILS")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {logs.map((log) => (
                   <TableRow key={log._id} className="hover:bg-[#FAFAF8] transition-colors duration-150">
-                    <TableCell className="ps-6 py-4 text-[13px] font-medium text-[#000000]" dir="ltr">
+                    <TableCell className="px-2 py-4 text-[13px] font-medium text-[#000000]" dir="ltr">
                       <Timestamp value={log.createdAt} />
                     </TableCell>
-                    <TableCell className="px-6 py-4 text-[14px] font-semibold text-[#333333]">
+                    <TableCell className="px-2 py-4 whitespace-normal break-words text-[14px] font-semibold text-[#333333]">
                       {log.actorName}
                     </TableCell>
-                    <TableCell className="px-6 py-4">
+                    <TableCell className="px-2 py-4">
                       <MutationBadge mutation={mutationTypeFor(log.action)} />
                     </TableCell>
-                    <TableCell className="px-6 py-4 font-mono text-[12px] text-[#28293D]" dir="ltr">
+                    <TableCell className="px-2 py-4 whitespace-normal break-words font-mono text-[12px] text-[#28293D]" dir="ltr">
                       {log.targetType}: {log.targetLabel}
                     </TableCell>
-                    <TableCell className="pe-6 py-4 font-mono text-[12px] text-[#8B8B8B] text-end" dir="ltr">
+                    <TableCell className="px-2 py-4 whitespace-normal break-words text-start font-mono text-[12px] text-[#8B8B8B]" dir="ltr">
                       {log.details}
                     </TableCell>
                   </TableRow>
@@ -167,6 +179,41 @@ const AuditLogsSection = () => {
             </Table>
           </div>
         </>
+      )}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2 border-t border-[#E5E5E5] px-4 py-4">
+          <button
+            type="button"
+            disabled={currentPage === 1}
+            onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+            className="flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#E5E5E5] bg-white text-[#28293D] transition-all duration-150 hover:bg-[#F5F0EA] disabled:opacity-50 disabled:hover:bg-white"
+          >
+            &lt;
+          </button>
+          {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+            <button
+              key={page}
+              type="button"
+              onClick={() => setCurrentPage(page)}
+              className={cn(
+                "flex size-9 cursor-pointer items-center justify-center rounded-[8px] text-[14px] font-semibold transition-all duration-150",
+                page === currentPage
+                  ? "bg-primary text-white shadow-2xs"
+                  : "border border-[#E5E5E5] bg-white text-[#28293D] hover:bg-[#F5F0EA]",
+              )}
+            >
+              {page}
+            </button>
+          ))}
+          <button
+            type="button"
+            disabled={currentPage === totalPages}
+            onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+            className="flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#E5E5E5] bg-white text-[#28293D] transition-all duration-150 hover:bg-[#F5F0EA] disabled:opacity-50 disabled:hover:bg-white"
+          >
+            &gt;
+          </button>
+        </div>
       )}
     </SectionCard>
   );
