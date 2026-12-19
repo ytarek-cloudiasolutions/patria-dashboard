@@ -58,7 +58,7 @@ export const mapTier = (tier: string): CustomerTier => {
 
 export const mapCustomerSegment = (segment?: string | null): CustomerSegment => {
   const norm = (segment || "").toUpperCase();
-  if (norm === "STAFF" || norm === "VIP" || norm === "WHOLESALE") {
+  if (norm === "STAFF" || norm === "VIP" || norm === "WHOLESALE" || norm === "DISTRIBUTOR") {
     return norm;
   }
   return "RETAIL";

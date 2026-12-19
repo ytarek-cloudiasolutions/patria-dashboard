@@ -764,6 +764,11 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   LTV: "القيمة الإجمالية",
   "Loyalty Points": "نقاط الولاء",
   "Select tier": "اختر الفئة",
+  Segment: "الفئة السعرية",
+  "Select segment": "اختر الفئة السعرية",
+  "Retail (No price list)": "تجزئة (بدون قائمة أسعار)",
+  "Determines which Price List (Pricing screen) applies to this customer's orders.":
+    "يحدد قائمة الأسعار (شاشة التسعير) اللي هتتطبق على طلبات العميل ده.",
 
   // Warehouses module
   "Manage physical storage and internal stock movements.":

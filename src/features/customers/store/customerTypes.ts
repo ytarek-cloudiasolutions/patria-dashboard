@@ -27,6 +27,9 @@ export interface UpdateCustomerRequest {
   loyaltyPoints?: number;
   tier?: string;
   isActive?: boolean;
+  // Which Price List (dashboard's Pricing screen) this customer's cart/
+  // checkout prices resolve against — RETAIL means no price list applies.
+  segment?: string;
 }
 
 export type CustomersOperation = "fetch" | "update" | "delete";

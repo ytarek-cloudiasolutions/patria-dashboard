@@ -18,12 +18,22 @@ import { useTranslation } from "@/shared/i18n/useTranslation";
 import MediaSvg from "@/assets/images/svgs/media.svg";
 import ShapeSvg from "@/assets/images/svgs/shape.svg";
 import TierBadge from "./TierBadge";
-import type { Customer, CustomerFormData, CustomerTier } from "../types";
+import type { Customer, CustomerFormData, CustomerSegment, CustomerTier } from "../types";
 
 const makeTierOptions = (t: (s: string) => string): { label: string; value: CustomerTier }[] => [
   { label: t("Bronze (Standard)"), value: "Bronze" },
   { label: t("Silver (Pro)"), value: "Silver" },
   { label: t("Gold (Wholesale VIP)"), value: "Gold" },
+];
+
+// Which Price List (dashboard's Pricing screen) this customer's cart/
+// checkout prices resolve against — RETAIL means no price list applies.
+const makeSegmentOptions = (t: (s: string) => string): { label: string; value: CustomerSegment }[] => [
+  { label: t("Retail (No price list)"), value: "RETAIL" },
+  { label: t("VIP"), value: "VIP" },
+  { label: t("Wholesale"), value: "WHOLESALE" },
+  { label: t("Staff"), value: "STAFF" },
+  { label: t("Distributor"), value: "DISTRIBUTOR" },
 ];
 
 const getInitials = (name: string) =>
@@ -57,13 +67,17 @@ const EditCustomerDialog = ({
 }: EditCustomerDialogProps) => {
   const { t } = useTranslation();
   const tierOptions = makeTierOptions(t);
+  const segmentOptions = makeSegmentOptions(t);
   const [tier, setTier] = useState<CustomerTier>("Bronze");
+  const [segment, setSegment] = useState<CustomerSegment>("RETAIL");
   const [loyaltyPoints, setLoyaltyPoints] = useState("");
   const [isTierOpen, setIsTierOpen] = useState(false);
+  const [isSegmentOpen, setIsSegmentOpen] = useState(false);
 
   useEffect(() => {
     if (customer) {
       setTier(customer.tier);
+      setSegment(customer.segment);
       setLoyaltyPoints(String(customer.loyaltyPoints));
     }
   }, [customer, open]);
@@ -75,6 +89,7 @@ const EditCustomerDialog = ({
       {
         tier,
         loyaltyPoints,
+        segment,
       },
       customer.id,
     );
@@ -89,8 +104,8 @@ const EditCustomerDialog = ({
         showCloseButton={false}
         className="max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[16px] bg-white p-0 ring-0 sm:max-w-140"
       >
-        {/* Scrim/backdrop overlay when the Tier dropdown is open */}
-        {isTierOpen && (
+        {/* Scrim/backdrop overlay when the Tier/Segment dropdown is open */}
+        {(isTierOpen || isSegmentOpen) && (
           <div className="pointer-events-none fixed inset-0 z-60 bg-black/40" />
         )}
 
@@ -203,6 +218,28 @@ const EditCustomerDialog = ({
                   },
                 }}
               />
+
+              <div className="flex flex-col">
+                <Label
+                  htmlFor="customer-segment"
+                  className="mb-2.5 text-[16px] font-medium text-black"
+                >
+                  {t("Segment")}
+                </Label>
+                <DropdownSelect
+                  options={segmentOptions}
+                  selected={segment}
+                  onSelect={(value) => setSegment(value as CustomerSegment)}
+                  onOpenChange={setIsSegmentOpen}
+                  placeholder={t("Select segment")}
+                  align="start"
+                  className="md:w-full"
+                  contentClassName="md:w-[var(--radix-dropdown-menu-trigger-width)]"
+                />
+                <p className="mt-1 text-[12px] text-[#8B8B8B]">
+                  {t("Determines which Price List (Pricing screen) applies to this customer's orders.")}
+                </p>
+              </div>
             </div>
           </form>
 

@@ -1,6 +1,6 @@
 export type CustomerTier = "Bronze" | "Silver" | "Gold";
 export type CustomerRole = "user" | "admin" | "manager" | "subscriber";
-export type CustomerSegment = "STAFF" | "VIP" | "WHOLESALE" | "RETAIL";
+export type CustomerSegment = "STAFF" | "VIP" | "WHOLESALE" | "RETAIL" | "DISTRIBUTOR";
 export type CustomerGender = "male" | "female";
 
 export interface Customer {
@@ -22,4 +22,5 @@ export interface Customer {
 export interface CustomerFormData {
   tier: CustomerTier;
   loyaltyPoints: string;
+  segment: CustomerSegment;
 }

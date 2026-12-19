@@ -111,6 +111,7 @@ const CustomersPage = () => {
       // ('Bronze'|'Silver'|'Gold') — lowercasing it here always failed
       // validation, so every "Save Edits" on a customer's tier 400'd.
       tier: data.tier,
+      segment: data.segment,
     });
   };
 
