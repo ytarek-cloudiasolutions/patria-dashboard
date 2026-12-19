@@ -1,5 +1,7 @@
 export type WarehouseType = "main" | "sub";
-export type TransferStatus = "pending" | "approved" | "completed" | "rejected";
+// Backend's InternalTransfer.status enum is only these three — "completed"
+// was never a real value here (no code path ever sets or sends it).
+export type TransferStatus = "pending" | "approved" | "rejected";
 
 export interface WarehouseManager {
   name: string;
@@ -18,6 +20,9 @@ export interface Warehouse {
 
 export interface TransferProduct {
   productId: string;
+  // Only present on a GET response (copied from Product.name at creation
+  // time by the backend) — never sent in a create request.
+  productName?: string;
   quantity: number;
 }
 
@@ -30,10 +35,13 @@ export interface Transfer {
   _id: string;
   fromWarehouseId: PopulatedWarehouseRef;
   toWarehouseId: PopulatedWarehouseRef;
-  products: TransferProduct[];
+  // The real wire field is `items`, not `products` — see
+  // WarehousesPage's own `t.items ?? t.products ?? []` fallback, which
+  // was defending against this exact mismatch.
+  items: TransferProduct[];
   status: TransferStatus;
   notes?: string;
-  transferredBy?: string;
+  transferredBy?: PopulatedWarehouseRef;
 }
 
 export interface GetWarehousesResponse {
@@ -64,12 +72,19 @@ export interface UpdateWarehouseRequest {
 export interface CreateTransferRequest {
   fromWarehouseId: string;
   toWarehouseId: string;
-  products: TransferProduct[];
+  // The real wire field — WarehousesPage.handleCreateTransfer sends `items`
+  // (and had to `as any` cast around this type to do it), matching the
+  // backend's InternalTransfer.items. `products` never existed on the wire.
+  items: TransferProduct[];
   notes?: string;
 }
 
 export interface UpdateTransferStatusRequest {
-  status: "approved" | "completed" | "rejected";
+  // Backend's InternalTransfer.status enum is only pending/approved/rejected
+  // — no code path ever sends "completed", and the controller's
+  // findByIdAndUpdate has no runValidators, so it would silently persist if
+  // ever sent despite not being a real status.
+  status: "approved" | "rejected";
 }
 
 export type WarehousesOperation =

@@ -157,7 +157,7 @@ const WarehousesPage = () => {
       fromWarehouseId: form.fromId,
       toWarehouseId: form.toId,
       items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-    } as any);
+    });
   };
 
   const isLoading = !warehousesLoaded || !transfersLoaded || !productsLoaded;

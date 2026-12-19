@@ -16,6 +16,8 @@ import ComboCard from "./components/ComboCard";
 import type { ComboDeal, Offer } from "./types";
 import { useProducts } from "@/features/products";
 import type { Product } from "@/features/products/types";
+import { comboApi } from "./api/comboApi";
+import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
 
 type OfferFilterTab = "offers" | "banners" | "combos";
 
@@ -72,6 +74,16 @@ const OffersPage = () => {
     getOffersList();
   }, [getOffersList]);
 
+  // Combo Deals had zero backend — the whole feature lived in this one
+  // useState, vanishing on every page refresh. Fetch the real saved list
+  // once on mount now that /offers/combos actually exists.
+  useEffect(() => {
+    comboApi
+      .getCombos()
+      .then((res) => setCombos(res.combos || []))
+      .catch(() => showErrorToast(t("Failed to load combo deals")));
+  }, [t]);
+
   useEffect(() => {
     if (!isComboDialogOpen) {
       if (combos.length > 0) {
@@ -103,14 +115,29 @@ const OffersPage = () => {
     setIsComboDialogOpen(true);
   };
 
-  const handleSaveCombo = (combo: ComboDeal) => {
-    setCombos((current) => {
-      const exists = current.some((existing) => existing.id === combo.id);
-      return exists
-        ? current.map((existing) => (existing.id === combo.id ? combo : existing))
-        : [combo, ...current];
-    });
-    setFilterTab("combos");
+  const handleSaveCombo = async (combo: ComboDeal) => {
+    const isEditing = Boolean(editingCombo);
+    try {
+      if (isEditing) {
+        const res = await comboApi.updateCombo(combo.id, combo);
+        setCombos((current) =>
+          current.map((existing) => (existing.id === res.combo.id ? res.combo : existing)),
+        );
+        showSuccessToast(t("Combo updated"));
+      } else {
+        // combo.id here is a throwaway client-generated uuid (see
+        // CreateComboDialog) — the server assigns the real id; use its
+        // response, not the client's own value.
+        const res = await comboApi.createCombo(combo);
+        setCombos((current) => [res.combo, ...current]);
+        showSuccessToast(t("Combo created"));
+      }
+      setFilterTab("combos");
+      setIsComboDialogOpen(false);
+      setEditingCombo(undefined);
+    } catch (err: any) {
+      showErrorToast(err?.response?.data?.message || t("Failed to save combo"));
+    }
   };
 
   const handleEditOffer = (offer: Offer) => {
@@ -318,18 +345,25 @@ const OffersPage = () => {
                   setComboProductSearch("");
                   setIsComboDialogOpen(true);
                 }}
-                onDelete={(comboId) =>
-                  setCombos((current) =>
-                    current.filter((entry) => entry.id !== comboId),
-                  )
-                }
-                onStatusChange={(comboId, isActive) =>
-                  setCombos((current) =>
-                    current.map((entry) =>
-                      entry.id === comboId ? { ...entry, isActive } : entry,
-                    ),
-                  )
-                }
+                onDelete={async (comboId) => {
+                  try {
+                    await comboApi.deleteCombo(comboId);
+                    setCombos((current) => current.filter((entry) => entry.id !== comboId));
+                    showSuccessToast(t("Combo deleted"));
+                  } catch (err: any) {
+                    showErrorToast(err?.response?.data?.message || t("Failed to delete combo"));
+                  }
+                }}
+                onStatusChange={async (comboId) => {
+                  try {
+                    const res = await comboApi.toggleComboStatus(comboId);
+                    setCombos((current) =>
+                      current.map((entry) => (entry.id === comboId ? res.combo : entry)),
+                    );
+                  } catch (err: any) {
+                    showErrorToast(err?.response?.data?.message || t("Failed to update combo status"));
+                  }
+                }}
               />
             ))}
           </div>
