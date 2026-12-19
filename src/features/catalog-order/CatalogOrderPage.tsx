@@ -1,15 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import HeaderLayout from "@/layouts/HeaderLayout";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
 import { cn } from "@/lib/utils";
 import { useCategories } from "@/features/categories/hooks/useCategories";
-import { useProducts } from "@/features/products/hooks/useProducts";
 import { reorderCategories } from "@/features/categories/api/categoriesApi";
-import { reorderProducts } from "@/features/products/api/productsApi";
+import { getProducts, reorderProducts } from "@/features/products/api/productsApi";
+import { mapProduct } from "@/features/products/utils/productMappers";
 import { ALL_CATEGORY_ID, CategoryOrderCard } from "./components/CategoryOrderCard";
 import { ProductOrderCard } from "./components/ProductOrderCard";
 import type { CategoryOrderItem, ProductOrderItem } from "./types";
+
+const PRODUCT_PAGE_SIZE = 100;
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)
+    : null;
 
 const isRawIngredientName = (name: string) => {
   const n = (name || "").toLowerCase().trim();
@@ -21,6 +28,133 @@ const isRawIngredientName = (name: string) => {
   );
 };
 
+const fetchCatalogProducts = async (
+  categoryId: string | undefined,
+  categoryName: string | undefined,
+  categories: CategoryOrderItem[],
+): Promise<ProductOrderItem[]> => {
+  const rawProducts: unknown[] = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const response = asRecord(
+      await getProducts({
+        category: categoryId,
+        page,
+        limit: PRODUCT_PAGE_SIZE,
+        productKind: "menu",
+      }),
+    );
+    if (!response) {
+      throw new Error("Products response was not an object");
+    }
+
+    const nestedData = asRecord(response.data);
+    const products = response.products ?? nestedData?.products ?? response.data;
+    if (!Array.isArray(products)) {
+      throw new Error("Products response did not contain a product list");
+    }
+    rawProducts.push(...products);
+
+    const pagination = asRecord(response.pagination) ?? asRecord(nestedData?.pagination);
+    const rawPages =
+      pagination?.pages ??
+      pagination?.totalPages ??
+      response.pages ??
+      response.totalPages ??
+      nestedData?.pages;
+    const rawTotal = pagination?.total ?? response.total ?? nestedData?.total;
+    const pagesFromTotal =
+      rawTotal !== undefined
+        ? Math.ceil(Number(rawTotal) / PRODUCT_PAGE_SIZE)
+        : 1;
+    const parsedPages = Number(rawPages ?? pagesFromTotal);
+    totalPages =
+      Number.isFinite(parsedPages) && parsedPages >= 1
+        ? Math.floor(parsedPages)
+        : 1;
+    page += 1;
+  } while (page <= totalPages);
+
+  return rawProducts
+    .map((rawProduct) => {
+      const raw = asRecord(rawProduct) ?? {};
+      const product = mapProduct(raw);
+      const rawCategory = asRecord(raw.category);
+      const categoryIdFromProduct =
+        String(
+          rawCategory?._id ??
+            rawCategory?.id ??
+            raw.categoryId ??
+            "",
+        ) ||
+        categories.find(
+          (category) =>
+            category.id === raw.category || category.name === product.category,
+        )?.id;
+      const category = categories.find(
+        (item) => item.id === (categoryId ?? categoryIdFromProduct),
+      );
+
+      return {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        image: product.imageUrl,
+        category: categoryName || category?.name || product.category,
+        categoryId: categoryId ?? categoryIdFromProduct,
+        isIngredient: product.isIngredient,
+        isExtra: product.isExtra,
+      };
+    })
+    .filter(
+      (product) =>
+        !product.isIngredient &&
+        !product.isExtra &&
+        !isRawIngredientName(product.category),
+    )
+    .map(({ isIngredient: _isIngredient, isExtra: _isExtra, ...product }) => product);
+};
+
+const isProductInCategory = (
+  product: ProductOrderItem,
+  categoryId: string,
+  categoryName: string,
+) => product.categoryId === categoryId || product.category === categoryName;
+
+const mergeCategoryProducts = (
+  current: ProductOrderItem[],
+  fetched: ProductOrderItem[],
+  categoryId: string,
+  categoryName: string,
+) => {
+  let fetchedIndex = 0;
+  const merged: ProductOrderItem[] = [];
+
+  current.forEach((product) => {
+    if (isProductInCategory(product, categoryId, categoryName)) {
+      if (fetchedIndex < fetched.length) {
+        merged.push(fetched[fetchedIndex]);
+        fetchedIndex += 1;
+      }
+    } else {
+      merged.push(product);
+    }
+  });
+
+  const lastCategoryIndex = merged.reduce(
+    (lastIndex, product, index) =>
+      isProductInCategory(product, categoryId, categoryName) ? index : lastIndex,
+    -1,
+  );
+  const insertionIndex =
+    lastCategoryIndex < 0 ? merged.length : lastCategoryIndex + 1;
+  merged.splice(insertionIndex, 0, ...fetched.slice(fetchedIndex));
+
+  return merged;
+};
+
 const CatalogOrderPage = () => {
   const { t } = useTranslation();
   const {
@@ -28,18 +162,31 @@ const CatalogOrderPage = () => {
     getCategories,
     isFetchingCategories,
   } = useCategories();
-  const { products: storeProducts, getProducts, isFetchingProducts } = useProducts();
 
   const [categories, setCategories] = useState<CategoryOrderItem[]>([]);
   const [products, setProducts] = useState<ProductOrderItem[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(ALL_CATEGORY_ID);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isFetchingAllProducts, setIsFetchingAllProducts] = useState(false);
+  const [isFetchingCategoryProducts, setIsFetchingCategoryProducts] = useState(false);
+  const isProductOrderDirty = useRef(false);
+  const categoryProductsCache = useRef(new Map<string, ProductOrderItem[]>());
+  const categoryMappings = useMemo(
+    () =>
+      storeCategories
+        .filter((category) => !isRawIngredientName(category.name))
+        .map((category) => ({
+          id: category.id,
+          name: category.name,
+          image: category.imageUrl,
+        })),
+    [storeCategories],
+  );
 
   useEffect(() => {
     getCategories();
-    getProducts({ limit: 1000 });
-  }, [getCategories, getProducts]);
+  }, [getCategories]);
 
   // Sync fetched data into local ordering state (without clobbering unsaved
   // edits). The backend (GET /categories, GET /products) already returns
@@ -55,19 +202,45 @@ const CatalogOrderPage = () => {
   }, [storeCategories]);
 
   useEffect(() => {
-    if (isDirty) return;
-    const mapped: ProductOrderItem[] = storeProducts
-      .filter((p) => !p.isIngredient && !p.isExtra && !isRawIngredientName(p.category))
-      .map((p) => ({
-        id: p.id,
-        name: p.name,
-        price: p.price,
-        image: p.imageUrl,
-        category: p.category,
-      }));
-    setProducts(mapped);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeProducts]);
+    if (isFetchingCategories) return;
+
+    let active = true;
+    setIsFetchingAllProducts(true);
+
+    fetchCatalogProducts(undefined, undefined, categoryMappings)
+      .then((mapped) => {
+        if (!active) return;
+
+        const withCategoryUpdates = [...categoryProductsCache.current.entries()].reduce(
+          (allProducts, [categoryId, categoryProducts]) => {
+            const category = categoryMappings.find((item) => item.id === categoryId);
+            return category
+              ? mergeCategoryProducts(
+                  allProducts,
+                  categoryProducts,
+                  category.id,
+                  category.name,
+                )
+              : allProducts;
+          },
+          mapped,
+        );
+        if (!isProductOrderDirty.current) {
+          setProducts(withCategoryUpdates);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load catalog products:", error);
+        showErrorToast(t("Failed to load products"));
+      })
+      .finally(() => {
+        if (active) setIsFetchingAllProducts(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [categoryMappings, isFetchingCategories, t]);
 
   const selectedCategoryName = useMemo(
     () =>
@@ -77,6 +250,54 @@ const CatalogOrderPage = () => {
     [categories, selectedCategoryId],
   );
 
+  useEffect(() => {
+    if (
+      isFetchingCategories ||
+      selectedCategoryId === ALL_CATEGORY_ID ||
+      !selectedCategoryName
+    ) {
+      setIsFetchingCategoryProducts(false);
+      return;
+    }
+
+    let active = true;
+    setIsFetchingCategoryProducts(true);
+
+    fetchCatalogProducts(selectedCategoryId, selectedCategoryName, categoryMappings)
+      .then((fetched) => {
+        if (!active) return;
+
+        categoryProductsCache.current.set(selectedCategoryId, fetched);
+        if (!isProductOrderDirty.current) {
+          setProducts((current) =>
+            mergeCategoryProducts(
+              current,
+              fetched,
+              selectedCategoryId,
+              selectedCategoryName,
+            ),
+          );
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load products for category:", error);
+        showErrorToast(t("Failed to load products"));
+      })
+      .finally(() => {
+        if (active) setIsFetchingCategoryProducts(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    categoryMappings,
+    isFetchingCategories,
+    selectedCategoryId,
+    selectedCategoryName,
+    t,
+  ]);
+
   const handleReorderCategories = (next: CategoryOrderItem[]) => {
     setCategories(next);
     setIsDirty(true);
@@ -85,6 +306,7 @@ const CatalogOrderPage = () => {
   const handleReorderProducts = (next: ProductOrderItem[]) => {
     setProducts(next);
     setIsDirty(true);
+    isProductOrderDirty.current = true;
   };
 
   const handleSaveEdits = async () => {
@@ -97,6 +319,7 @@ const CatalogOrderPage = () => {
       ]);
       showSuccessToast(t("Catalog order saved successfully"));
       setIsDirty(false);
+      isProductOrderDirty.current = false;
     } catch (err) {
       console.error("Failed to save catalog order:", err);
       showErrorToast(t("Failed to save catalog order"));
@@ -186,7 +409,10 @@ const CatalogOrderPage = () => {
         <ProductOrderCard
           products={products}
           categoryName={selectedCategoryName}
-          loading={isFetchingProducts}
+          loading={
+            isFetchingAllProducts ||
+            (selectedCategoryId !== ALL_CATEGORY_ID && isFetchingCategoryProducts)
+          }
           onReorderProducts={handleReorderProducts}
         />
       </div>

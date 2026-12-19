@@ -12,18 +12,15 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { PAYMENT_REGISTRATION_METHODS } from "../data";
-import type { EmployeeAccount } from "../types";
 
 type PaymentRegistrationDialogProps = {
   open: boolean;
-  account: EmployeeAccount | null;
   onOpenChange: (open: boolean) => void;
   onConfirm: (amount: number, method: string) => void;
 };
 
 const PaymentRegistrationDialog = ({
   open,
-  account,
   onOpenChange,
   onConfirm,
 }: PaymentRegistrationDialogProps) => {
@@ -58,11 +55,6 @@ const PaymentRegistrationDialog = ({
             <DialogTitle className="text-[24px] font-semibold tracking-[0.48px] text-black">
               {t("Payment registration")}
             </DialogTitle>
-            {account && (
-              <p className="mt-1 text-[13px] font-medium text-[#595959]">
-                {account.name}
-              </p>
-            )}
           </DialogHeader>
 
           <div className="flex flex-col gap-6">

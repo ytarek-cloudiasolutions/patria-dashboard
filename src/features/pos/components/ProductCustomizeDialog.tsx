@@ -118,17 +118,50 @@ const ProductCustomizeDialog = ({
   // If a variant group (such as Size) specifies absolute option prices (e.g. S=120, M=150, L=180
   // where the base pizza price is 120), the selected variant option's price replaces the base price
   // rather than adding on top of it, avoiding the base price being added twice.
-  let effectiveBasePrice = product.price;
-  let hasReplacedBasePrice = false;
-  let variantAdditionalAdjustment = 0;
+  const getVariantUnitPrice = (variantChoices: Record<string, string>) => {
+    let effectiveBasePrice = product.price;
+    let hasReplacedBasePrice = false;
+    let variantAdditionalAdjustment = 0;
+
+    variantGroups.forEach((group) => {
+      const groupKey = String(group.id || group.name);
+      const selectedOptKey = variantChoices[groupKey];
+      const options = group.options ?? [];
+      const selectedOption = options.find(
+        (option) => String(option.id || option.name || option.label) === selectedOptKey,
+      );
+      if (!selectedOption) return;
+
+      const optionPrice =
+        Number(selectedOption.priceAdjustment ?? selectedOption.price) || 0;
+      const hasFullPriceOption =
+        (product.price > 0 &&
+          options.some(
+            (option) =>
+              (Number(option.priceAdjustment ?? option.price) || 0) >=
+              product.price,
+          )) ||
+        product.price === 0;
+      const isAbsoluteTier = hasFullPriceOption && optionPrice > 0;
+
+      if (isAbsoluteTier && !hasReplacedBasePrice) {
+        effectiveBasePrice = optionPrice;
+        hasReplacedBasePrice = true;
+      } else {
+        variantAdditionalAdjustment += optionPrice;
+      }
+    });
+
+    return effectiveBasePrice + variantAdditionalAdjustment;
+  };
   const selectedVariantDetails: Array<{ name: string; option: string; price: number }> = [];
 
-  variantGroups.forEach((group: any) => {
+  variantGroups.forEach((group) => {
     const groupKey = String(group.id || group.name);
     const selectedOptKey = selectedVariants[groupKey];
     if (selectedOptKey && group.options) {
       const foundOpt = group.options.find(
-        (o: any) => String(o.id || o.name || o.label) === selectedOptKey
+        (o) => String(o.id || o.name || o.label) === selectedOptKey
       );
       if (foundOpt) {
         const optPrice = Number(foundOpt.priceAdjustment ?? foundOpt.price) || 0;
@@ -140,27 +173,11 @@ const ProductCustomizeDialog = ({
           option: optLabel,
           price: optPrice,
         });
-
-        const hasFullPriceOption =
-          (product.price > 0 &&
-            group.options.some(
-              (o: any) => (Number(o.priceAdjustment ?? o.price) || 0) >= product.price,
-            )) ||
-          product.price === 0;
-
-        const isAbsoluteTier = hasFullPriceOption && optPrice > 0;
-
-        if (isAbsoluteTier && !hasReplacedBasePrice) {
-          effectiveBasePrice = optPrice;
-          hasReplacedBasePrice = true;
-        } else {
-          variantAdditionalAdjustment += optPrice;
-        }
       }
     }
   });
 
-  const unitPrice = effectiveBasePrice + variantAdditionalAdjustment;
+  const unitPrice = getVariantUnitPrice(selectedVariants);
   const selectedExtras = extras.filter((extra) => extra.selected);
   const extrasTotal = selectedExtras.reduce((sum, extra) => sum + extra.price, 0);
   const total = (unitPrice + extrasTotal) * qty;
@@ -212,7 +229,7 @@ const ProductCustomizeDialog = ({
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-6">
           {/* 1. Variant Groups */}
           {hasVariants &&
-            variantGroups.map((group: any) => {
+            variantGroups.map((group) => {
               const groupKey = String(group.id || group.name);
               const selectedOptKey = selectedVariants[groupKey];
 
@@ -226,7 +243,7 @@ const ProductCustomizeDialog = ({
                   </p>
                   <div className="overflow-hidden rounded-[16px] border border-[#CACBD4] bg-[#FAFAF7] p-3">
                     <div className="grid grid-cols-3 gap-2 px-0.5 py-2">
-                      {(group.options || []).map((option: any) => {
+                      {(group.options || []).map((option) => {
                         const optKey = String(option.id || option.name || option.label);
                         const optName = option.name || option.label || "";
                         const isSelected = selectedOptKey === optKey;
@@ -242,7 +259,7 @@ const ProductCustomizeDialog = ({
                               }))
                             }
                             className={cn(
-                              "flex w-full flex-col items-center justify-center gap-2 rounded-[5px] px-6 py-4 text-center transition-all duration-150 cursor-pointer active:scale-95",
+                              "flex w-full flex-col items-center justify-center gap-2 rounded-[5px] px-3 py-4 text-center transition-all duration-150 cursor-pointer active:scale-95",
                               isSelected
                                 ? "bg-[#F5F0EA] outline outline-2 outline-offset-[-2px] outline-[#4A3F33]"
                                 : "bg-white outline outline-[1.5px] outline-offset-[-1.5px] outline-[#CACBD4] hover:bg-gray-50",
@@ -255,6 +272,14 @@ const ProductCustomizeDialog = ({
                               )}
                             >
                               {t(optName)}
+                            </span>
+                            <span className="text-[13px] font-semibold leading-4 text-black">
+                              {formatEgp(
+                                getVariantUnitPrice({
+                                  ...selectedVariants,
+                                  [groupKey]: optKey,
+                                }),
+                              )}
                             </span>
                           </button>
                         );
@@ -411,11 +436,12 @@ const ProductCustomizeDialog = ({
             </div>
           )}
 
-          {/* Quantity Row */}
-          <div className="flex items-center justify-between pt-1">
-            <p className="text-[14px] font-medium text-black">
-              {t("Quantity")}
-            </p>
+        </div>
+
+        {/* Footer - Sticky Bottom */}
+        <div className="shrink-0 bg-white px-6 pb-6 pt-2">
+          <div className="mb-4 flex items-center justify-between">
+            <p className="text-[14px] font-medium text-black">{t("Quantity")}</p>
             <div className="flex items-center gap-[10px]">
               <button
                 type="button"
@@ -439,10 +465,6 @@ const ProductCustomizeDialog = ({
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Footer - Sticky Bottom */}
-        <div className="shrink-0 bg-white px-6 pb-6 pt-2">
           <Separator className="mb-4 bg-[#CACBD4]" />
           <div className="flex items-center justify-end gap-4">
             <Button

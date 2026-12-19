@@ -49,9 +49,35 @@ export interface AbandonedCartConfig {
   message: string;
 }
 
+export type MarketingChannel = "app" | "whatsapp";
+
 function interestsParam(interests?: string[]) {
   return interests?.length ? interests.join(",") : undefined;
 }
+
+export const getMarketingErrorMessage = (
+  error: unknown,
+  fallback: string,
+): string => {
+  const errorRecord =
+    typeof error === "object" && error !== null
+      ? (error as Record<string, unknown>)
+      : null;
+  const response =
+    typeof errorRecord?.response === "object" && errorRecord.response !== null
+      ? (errorRecord.response as Record<string, unknown>)
+      : null;
+  const data =
+    typeof response?.data === "object" && response.data !== null
+      ? (response.data as Record<string, unknown>)
+      : null;
+  const responseMessage = data?.message ?? data?.error;
+
+  if (typeof responseMessage === "string" && responseMessage.trim()) {
+    return responseMessage;
+  }
+  return error instanceof Error && error.message ? error.message : fallback;
+};
 
 export const marketingApi = {
   getAudienceSegments: async (opts: AudienceInput = {}): Promise<AudienceSegmentCounts> => {
@@ -66,19 +92,40 @@ export const marketingApi = {
     return response.data.campaign;
   },
 
-  sendWhatsappCampaign: async (data: AudienceInput & { message: string; image?: string; scheduledAt?: string | null }) => {
+  sendWhatsappCampaign: async (data: AudienceInput & { message: string; image?: string }) => {
     const response = await api.post<{ campaign: MarketingCampaign }>("/marketing/whatsapp/send", data);
     return response.data.campaign;
   },
 
-  testSend: async (data: { channel: "app" | "whatsapp"; phone: string; title?: string; message: string }) => {
+  testSend: async (data: { channel: MarketingChannel; phone: string; title?: string; message: string }) => {
     const response = await api.post("/marketing/test-send", data);
-    return response.data;
+    const result = response.data as {
+      success?: boolean;
+      status?: string;
+      message?: string;
+      error?: string;
+    } | null;
+    if (
+      result &&
+      (result.success === false ||
+        result.status === "failed" ||
+        (typeof result.error === "string" && result.error.trim()))
+    ) {
+      throw new Error(result.error || result.message || "Test message delivery failed");
+    }
+    return result;
   },
 
   getCampaigns: async (params: { channel?: "app" | "whatsapp"; status?: MarketingCampaign["status"] } = {}): Promise<MarketingCampaign[]> => {
     const response = await api.get<{ campaigns: MarketingCampaign[] }>("/marketing/campaigns", { params });
     return response.data.campaigns;
+  },
+
+  getCampaignDetails: async (id: string): Promise<MarketingCampaign> => {
+    const response = await api.get<
+      ({ campaign?: MarketingCampaign } & Partial<MarketingCampaign>)
+    >(`/marketing/campaigns/${encodeURIComponent(id)}`);
+    return response.data.campaign ?? (response.data as MarketingCampaign);
   },
 
   cancelCampaign: async (id: string) => {

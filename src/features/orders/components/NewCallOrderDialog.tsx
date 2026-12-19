@@ -34,6 +34,7 @@ interface NewCallOrderDialogProps {
   deliveryZones: DeliveryZone[];
   onOpenChange: (open: boolean) => void;
   onCreateOrder: (order: Order) => void;
+  isCreatingOrder?: boolean;
   onSearchProducts?: (search: string) => void;
 }
 
@@ -43,6 +44,7 @@ const NewCallOrderDialog = ({
   deliveryZones,
   onOpenChange,
   onCreateOrder,
+  isCreatingOrder = false,
   onSearchProducts,
 }: NewCallOrderDialogProps) => {
   const { t, dir } = useTranslation();
@@ -329,8 +331,6 @@ const NewCallOrderDialog = ({
       paymentState: "Waiting for payment",
       items: cartToOrderItems(cart),
     });
-
-    onOpenChange(false);
   };
 
   const [customerErrors, setCustomerErrors] = useState<Record<string, string>>({});
@@ -392,9 +392,9 @@ const NewCallOrderDialog = ({
       };
     }
     return {
-      buttonText: t("Create Order"),
+      buttonText: isCreatingOrder ? t("Creating...") : t("Create Order"),
       onClick: handleStep2Submit,
-      disabled: false,
+      disabled: isCreatingOrder,
       className: "bg-primary text-white cursor-pointer h-[56px] px-[30px] rounded-[5px]",
     };
   };
@@ -548,7 +548,7 @@ const NewCallOrderDialog = ({
                   type="button"
                   onClick={primary.onClick}
                   disabled={primary.disabled}
-                  className={`${primary.className} shrink-0`}
+                  className={`${primary.className} shrink-0 disabled:cursor-not-allowed disabled:opacity-60`}
                 >
                   {primary.buttonText}
                 </button>

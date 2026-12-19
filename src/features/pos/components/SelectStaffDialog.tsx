@@ -11,9 +11,14 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { useAuth } from "@/features/auth";
+import { showErrorToast } from "@/shared/utils/toast";
 import { STAFF_MEMBERS } from "../data";
 import type { OrderType, StaffMember } from "../types";
+import { formatEgp } from "../utils";
 import SuperAdminApprovalDialog from "./SuperAdminApprovalDialog";
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 export interface StaffOrderConfirmationData {
   staffId: string;
@@ -82,23 +87,85 @@ const SelectStaffDialog = ({
     setIsStaffDropdownOpen(false);
     setIsDiscountDropdownOpen(false);
 
-    api
+    let active = true;
+    const usersRequest = api
       .get("/users", { params: { limit: 100 } })
-      .then((res) => {
-        const raw: any[] =
-          res.data?.data ?? (Array.isArray(res.data) ? res.data : []);
-        if (raw.length > 0) {
-          const mapped: StaffMember[] = raw.map((u) => ({
-            id: u._id || u.id,
-            name: u.name || u.email || "Staff Member",
-            role: u.role || "Staff",
-            remaining: 120,
-          }));
-          setStaffMembers(mapped);
-        }
-      })
-      .catch(() => setStaffMembers(STAFF_MEMBERS));
-  }, [open]);
+      .catch((error) => {
+        showErrorToast(error?.response?.data?.message || t("Failed to load staff"));
+        return null;
+      });
+    const accountsRequest = api
+      .get("/pos/employee-accounts")
+      .catch((error) => {
+        showErrorToast(
+          error?.response?.data?.message ||
+            t("Failed to load employee account balances"),
+        );
+        return null;
+      });
+
+    Promise.all([usersRequest, accountsRequest]).then(([usersRes, accountsRes]) => {
+      if (!active) return;
+
+      const usersPayload: unknown = usersRes?.data;
+      const userRecords = isRecord(usersPayload) ? usersPayload.data : usersPayload;
+      const users = Array.isArray(userRecords) ? userRecords.filter(isRecord) : [];
+
+      const accountsPayload: unknown = accountsRes?.data;
+      const accountsRoot = isRecord(accountsPayload) ? accountsPayload : null;
+      const nestedAccounts = accountsRoot?.data;
+      const accountsData = isRecord(nestedAccounts)
+        ? nestedAccounts.accounts
+        : accountsRoot?.accounts;
+      const accounts = Array.isArray(accountsData)
+        ? accountsData.filter(isRecord)
+        : [];
+      const balances = new Map<string, number>();
+      accounts.forEach((account) => {
+        const staffReference = account.staffId;
+        const staffId =
+          typeof staffReference === "string"
+            ? staffReference
+            : isRecord(staffReference)
+              ? String(staffReference._id || "")
+              : String(account.id || "");
+        const amount = Number(account.totalOwed ?? account.remaining ?? 0);
+        balances.set(staffId, Number.isFinite(amount) ? amount : 0);
+      });
+
+      if (users.length > 0) {
+        setStaffMembers(
+          users.map((user) => {
+            const id = String(user._id || user.id || "");
+            return {
+              id,
+              name: String(user.name || user.email || "Staff Member"),
+              role: String(user.role || "Staff"),
+              remaining: balances.get(id) ?? 0,
+            };
+          }),
+        );
+      } else if (usersRes) {
+        setStaffMembers(
+          STAFF_MEMBERS.map((staff) => ({
+            ...staff,
+            remaining: balances.get(staff.id) ?? 0,
+          })),
+        );
+      } else {
+        setStaffMembers(
+          STAFF_MEMBERS.map((staff) => ({
+            ...staff,
+            remaining: balances.get(staff.id) ?? 0,
+          })),
+        );
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [open, t]);
 
   const selectedStaff =
     staffMembers.find((staff) => staff.id === selectedStaffId) ?? null;
@@ -221,6 +288,17 @@ const SelectStaffDialog = ({
                 className="h-[50px] w-full rounded-[12px] border border-[#E5E5E5] bg-white p-3 text-[16px] font-normal text-[#23252A] hover:bg-white data-[state=open]:border-[#8F6900] data-[state=open]:relative data-[state=open]:z-80 focus:border-[#8F6900] focus-visible:border-[#8F6900] focus-visible:ring-0 transition-colors cursor-pointer"
               />
             </div>
+
+            {selectedStaff && (
+              <div className="flex flex-col gap-1 rounded-[12px] border-[1.25px] border-dashed border-[#8F6900] bg-[#FAFAF7] px-3 py-3">
+                <span className="text-[12px] font-normal leading-[16.8px] tracking-[0.24px] text-[#8B8B8B]">
+                  {t("Remaining amount")}
+                </span>
+                <span className="text-[14px] font-semibold leading-[14.98px] tracking-[0.28px] text-black">
+                  {formatEgp(selectedStaff.remaining ?? 0)}
+                </span>
+              </div>
+            )}
 
             {/* Discount Type and Value Row */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

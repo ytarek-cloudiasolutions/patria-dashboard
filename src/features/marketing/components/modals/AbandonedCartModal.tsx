@@ -10,7 +10,10 @@ import DefaultButton from "@/shared/components/DefaultButton";
 import { Separator } from "@/shared/components/ui/separator";
 import { Switch } from "@/shared/components/ui/switch";
 import type { AbandonedCartConfig } from "../../types";
-import marketingApi from "../../api/marketingApi";
+import marketingApi, {
+  getMarketingErrorMessage,
+  type MarketingChannel,
+} from "../../api/marketingApi";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
 
@@ -33,6 +36,7 @@ export const AbandonedCartModal = ({
 
   const [form, setForm] = useState<AbandonedCartConfig>(config);
   const [testNumber, setTestNumber] = useState("");
+  const [testChannel, setTestChannel] = useState<MarketingChannel>("app");
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -44,29 +48,51 @@ export const AbandonedCartModal = ({
     setIsSendingTest(false);
     marketingApi
       .getAbandonedCartConfig()
-      .then(setForm)
-      .catch((err) => console.error("Failed to load abandoned cart config:", err));
-  }, [isOpen, config]);
+      .then((savedConfig) => {
+        setForm(savedConfig);
+        setTestChannel(savedConfig.channels.app ? "app" : "whatsapp");
+      })
+      .catch((err) => {
+        console.error("Failed to load abandoned cart config:", err);
+        showErrorToast(
+          getMarketingErrorMessage(err, t("Failed to load abandoned cart settings")),
+        );
+      });
+  }, [isOpen, config, t]);
+
+  useEffect(() => {
+    if (form.channels[testChannel]) return;
+    if (form.channels.app) {
+      setTestChannel("app");
+    } else if (form.channels.whatsapp) {
+      setTestChannel("whatsapp");
+    }
+  }, [form.channels, testChannel]);
 
   const handleSendTest = async () => {
     if (!testNumber.trim()) {
       showErrorToast(t("Please enter a valid phone number."));
       return;
     }
+    if (!form.channels[testChannel]) {
+      showErrorToast(t("Enable a reminder channel before sending a test."));
+      return;
+    }
     setIsSendingTest(true);
     try {
       await marketingApi.testSend({
-        channel: form.channels.app ? "app" : "whatsapp",
+        channel: testChannel,
         phone: testNumber.trim(),
-        title: form.title,
+        ...(testChannel === "app" ? { title: form.title } : {}),
         message: form.message,
       });
       showSuccessToast(
         t("Test reminder sent successfully to {phone}").replace("{phone}", testNumber)
       );
     } catch (err: unknown) {
-      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      showErrorToast(message || t("Failed to send test reminder"));
+      showErrorToast(
+        getMarketingErrorMessage(err, t("Failed to send test reminder")),
+      );
     } finally {
       setIsSendingTest(false);
     }
@@ -81,8 +107,7 @@ export const AbandonedCartModal = ({
       showSuccessToast(t("Abandoned cart settings saved successfully!"));
       onClose();
     } catch (err: unknown) {
-      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      showErrorToast(message || t("Failed to save settings"));
+      showErrorToast(getMarketingErrorMessage(err, t("Failed to save settings")));
     } finally {
       setIsSaving(false);
     }
@@ -261,6 +286,23 @@ export const AbandonedCartModal = ({
                     className="w-full bg-transparent text-[#1A1A1A] placeholder:text-[#8B8B8B] text-[16px] font-normal font-['Montserrat',sans-serif] focus:outline-none"
                   />
                 </div>
+                <div className="flex gap-2">
+                  {(["app", "whatsapp"] as const).map((channel) => (
+                    <button
+                      key={channel}
+                      type="button"
+                      onClick={() => setTestChannel(channel)}
+                      disabled={!form.channels[channel] || isSendingTest}
+                      className={`flex-1 rounded-[5px] border px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                        testChannel === channel
+                          ? "border-[#8F6900] bg-[#F5F0EA] text-black"
+                          : "border-[#CACBD4] bg-white text-[#595959]"
+                      }`}
+                    >
+                      {channel === "app" ? t("App Notification") : t("WhatsApp")}
+                    </button>
+                  ))}
+                </div>
                 <DefaultButton
                   data={{
                     buttonText: isSendingTest
@@ -269,7 +311,7 @@ export const AbandonedCartModal = ({
                     variant: "outline",
                     type: "button",
                     onClick: handleSendTest,
-                    disabled: isSendingTest,
+                    disabled: isSendingTest || !form.channels[testChannel],
                     className:
                       "w-full h-10 rounded-[5px] border-primary text-primary hover:bg-[#F5F0EA] hover:text-primary font-['Montserrat',sans-serif] text-xs font-semibold transition-all duration-200 hover:shadow-2xs active:scale-[0.99]",
                   }}

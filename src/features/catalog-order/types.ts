@@ -11,4 +11,5 @@ export interface ProductOrderItem {
   image: string;
   /** Category name as returned by the products API. */
   category: string;
+  categoryId?: string;
 }

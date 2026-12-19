@@ -87,6 +87,7 @@ const OrdersPage = () => {
   const locationsStarted = useRef(isFetchingLocations);
   const ordersStarted = useRef(isFetchingOrders);
   const shouldRefreshCountsAfterCallOrder = useRef(false);
+  const [isCallDialogOpen, setIsCallDialogOpen] = useState(false);
 
   const refreshSourceCounts = useCallback(async () => {
     try {
@@ -153,12 +154,12 @@ const OrdersPage = () => {
 
     if (successMessage) {
       shouldRefreshCountsAfterCallOrder.current = false;
+      setIsCallDialogOpen(false);
       void refreshSourceCounts();
     }
   }, [errors.create, isCreatingOrder, refreshSourceCounts, successMessage]);
 
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [isCallDialogOpen, setIsCallDialogOpen] = useState(false);
   const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
@@ -697,6 +698,7 @@ const OrdersPage = () => {
           if (!open) setSearchValue("");
         }}
         onCreateOrder={handleCreateOrder}
+        isCreatingOrder={isCreatingOrder}
         onSearchProducts={handleSearchProducts}
       />
 

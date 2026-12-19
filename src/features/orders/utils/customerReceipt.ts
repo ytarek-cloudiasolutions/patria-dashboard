@@ -19,6 +19,7 @@ export interface CustomerReceiptData {
   orderType: "dine-in" | "takeaway" | "delivery" | string;
   tableNumber?: string;
   customerName?: string;
+  customerLabel?: string;
   customerPhone?: string;
   deliveryAddress?: string;
   paymentMethod?: string;
@@ -431,7 +432,7 @@ export function generateCustomerReceiptHtml(data: CustomerReceiptData): string {
       <span class="meta-value order-type">${orderTypeLabel}</span>
     </div>
     <div class="meta-row">
-      <span class="meta-label">Customer</span>
+      <span class="meta-label">${data.customerLabel || "Customer"}</span>
       <span class="meta-value">${customerName}</span>
     </div>
     <div class="meta-row">

@@ -33,8 +33,23 @@ export type PosProduct = {
   soldOut?: boolean;
   /** Extras the customer can pick when adding this product. */
   extras?: ProductExtra[];
-  variantGroups?: any[];
+  variantGroups?: PosVariantGroup[];
   recipe?: any[];
+};
+
+export type PosVariantOption = {
+  id?: string;
+  name?: string;
+  label?: string;
+  price?: number | string;
+  priceAdjustment?: number | string;
+};
+
+export type PosVariantGroup = {
+  id?: string;
+  name: string;
+  required?: boolean;
+  options?: PosVariantOption[];
 };
 
 /** A product extra with its selected state inside a cart line. */
@@ -73,7 +88,7 @@ export type ShiftPaymentSummary = {
 /** A single charge in an employee account's pay book. */
 export type EmployeeAccountEntry = {
   amount: number;
-  method: "Cash" | "Card";
+  method: "Cash" | "Card" | "Mix" | "InstaPay";
   date: string;
 };
 

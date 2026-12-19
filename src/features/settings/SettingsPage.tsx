@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import HeaderLayout from "@/layouts/HeaderLayout";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 
@@ -33,29 +33,38 @@ const SettingsPage = () => {
   const { t } = useTranslation();
   const [tab, setTab] = useState<SettingsTab>("profile");
   const [team, setTeam] = useState<TeamMember[]>([]);
+  const [teamPage, setTeamPage] = useState(1);
+  const [teamTotalPages, setTeamTotalPages] = useState(1);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [me, setMe] = useState<{ name: string; role: string }>({ name: "", role: "" });
 
-  const loadTeam = () => {
-    api.get("/users", { params: { limit: 50 } }).then((res) => {
-      const raw: any[] = res.data?.data ?? res.data?.users ?? [];
-      const mapped: TeamMember[] = raw.map((u, idx) => ({
-        id: u._id ?? idx,
-        name: u.name ?? u.username ?? "—",
-        roleLabel: mapRole(u.role),
-        email: u.email ?? "—",
-        phone: u.phone ?? "—",
-        role: mapRole(u.role),
-        performance: "—",
-        permission: (u.role === "admin" || u.role === "super_admin") ? "Edit Only" : "View Only",
-      }));
-      setTeam(mapped);
-    }).catch(() => setTeam([]));
-  };
+  const loadTeam = useCallback(() => {
+    api
+      .get("/users", { params: { limit: 50, page: teamPage } })
+      .then((res) => {
+        const raw: any[] = res.data?.data ?? res.data?.users ?? [];
+        const mapped: TeamMember[] = raw.map((u, idx) => ({
+          id: u._id ?? idx,
+          name: u.name ?? u.username ?? "—",
+          roleLabel: mapRole(u.role),
+          email: u.email ?? "—",
+          phone: u.phone ?? "—",
+          role: mapRole(u.role),
+          performance: "—",
+          permission: (u.role === "admin" || u.role === "super_admin") ? "Edit Only" : "View Only",
+        }));
+        setTeam(mapped);
+        setTeamTotalPages(res.data?.pagination?.totalPages ?? 1);
+      })
+      .catch(() => setTeam([]));
+  }, [teamPage]);
 
   useEffect(() => {
     loadTeam();
+  }, [loadTeam]);
+
+  useEffect(() => {
     api.get("/auth/me").then(({ data }) => {
       setMe({ name: data.name ?? "", role: mapRole(data.role) });
     }).catch(() => {});
@@ -103,6 +112,9 @@ const SettingsPage = () => {
         return (
           <TeamSection
             members={team}
+            currentPage={teamPage}
+            totalPages={teamTotalPages}
+            onPageChange={setTeamPage}
             onRoleChange={handleRoleChange}
             onInvite={() => setIsInviteOpen(true)}
             onDropdownOpenChange={setIsDropdownOpen}
@@ -133,9 +145,9 @@ const SettingsPage = () => {
 
       <SettingsTabs active={tab} onChange={setTab} />
 
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[320px_1fr]">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <SettingsSidebar name={me.name} role={me.role} />
-        <div key={tab} className="h-full animate-in fade-in-50 duration-200">
+        <div key={tab} className="h-full min-w-0 animate-in fade-in-50 duration-200">
           {renderSection()}
         </div>
       </div>

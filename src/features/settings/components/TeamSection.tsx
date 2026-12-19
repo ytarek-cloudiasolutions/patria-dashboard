@@ -18,6 +18,9 @@ import type { PermissionLevel, TeamMember, TeamRole } from "../types";
 
 interface TeamSectionProps {
   members: TeamMember[];
+  currentPage: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
   onRoleChange: (id: string | number, role: TeamRole) => void;
   onInvite: () => void;
   onDropdownOpenChange: (open: boolean) => void;
@@ -59,7 +62,7 @@ const RoleSelect = ({
       onSelect={(value) => onRoleChange(member.id, value as TeamRole)}
       onOpenChange={onDropdownOpenChange}
       align="start"
-      className="h-10 md:w-36"
+      className="h-10 w-full min-w-0 px-2"
       contentClassName="md:w-[var(--radix-dropdown-menu-trigger-width)]"
     />
   );
@@ -67,6 +70,9 @@ const RoleSelect = ({
 
 const TeamSection = ({
   members,
+  currentPage,
+  totalPages,
+  onPageChange,
   onRoleChange,
   onInvite,
   onDropdownOpenChange,
@@ -124,43 +130,50 @@ const TeamSection = ({
       </div>
 
       {/* Desktop table */}
-      <div className="hidden md:block **:data-[slot=table-container]:rounded-none **:data-[slot=table-container]:border-0">
-        <Table className="border-0">
+      <div className="hidden min-w-0 md:block **:data-[slot=table-container]:rounded-none **:data-[slot=table-container]:border-0">
+        <Table className="w-full table-fixed border-0">
+          <colgroup>
+            <col className="w-[19%]" />
+            <col className="w-[29%]" />
+            <col className="w-[20%]" />
+            <col className="w-[15%]" />
+            <col className="w-[17%]" />
+          </colgroup>
           <TableHeader className="bg-white [&_tr:hover]:bg-white">
             <TableRow className="relative after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-[#E5E5E5]">
-              <TableHead className="ps-6 py-4 text-start">{t("MEMBER")}</TableHead>
-              <TableHead className="px-6 py-4 text-center">{t("CONTACT")}</TableHead>
-              <TableHead className="px-6 py-4 text-center">{t("ROLE")}</TableHead>
-              <TableHead className="px-6 py-4 text-center">{t("PERFORMANCE")}</TableHead>
-              <TableHead className="pe-6 py-4 text-end">{t("PERMISSIONS")}</TableHead>
+              <TableHead className="px-2 py-4 text-start whitespace-normal">{t("MEMBER")}</TableHead>
+              <TableHead className="px-2 py-4 text-center whitespace-normal">{t("CONTACT")}</TableHead>
+              <TableHead className="px-2 py-4 text-center whitespace-normal">{t("ROLE")}</TableHead>
+              <TableHead className="px-2 py-4 text-center whitespace-normal">{t("PERFORMANCE")}</TableHead>
+              <TableHead className="px-2 py-4 text-center whitespace-normal">{t("PERMISSIONS")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {members.map((member) => (
               <TableRow key={member.id} className="hover:bg-[#FAFAF8] transition-colors duration-150">
-                <TableCell className="ps-6 py-4">
-                  <p className="text-[14px] font-semibold text-[#333333]">
+                <TableCell className="px-2 py-4 whitespace-normal">
+                  <p className="break-words text-[14px] font-semibold text-[#333333]">
                     {member.name}
                   </p>
                   <p className="text-[12px] text-[#8B8B8B]">{member.roleLabel}</p>
                 </TableCell>
-                <TableCell className="px-6 py-4 text-center">
-                  <p className="text-[13px] font-semibold text-[#28293D]">
+                <TableCell className="px-2 py-4 text-center whitespace-normal">
+                  <p className="break-all text-[13px] font-semibold text-[#28293D]">
                     {member.email}
                   </p>
-                  <p className="text-[12px] text-[#8B8B8B]" dir="ltr">{member.phone}</p>
+                  <p className="break-all text-[12px] text-[#8B8B8B]" dir="ltr">{member.phone}</p>
                 </TableCell>
-                <TableCell className="px-6 py-4 text-center">
+                <TableCell className="px-2 py-4 text-center">
                   <RoleSelect
                     member={member}
                     onRoleChange={onRoleChange}
                     onDropdownOpenChange={onDropdownOpenChange}
                   />
                 </TableCell>
-                <TableCell className="px-6 py-4 text-[13px] font-semibold text-[#28293D] text-center">
+                <TableCell className="px-2 py-4 text-[13px] font-semibold text-[#28293D] text-center whitespace-normal">
                   {member.performance}
                 </TableCell>
-                <TableCell className="pe-6 py-4 text-end">
+                <TableCell className="px-2 py-4 text-center">
                   <div className="flex justify-end">
                     <PermissionBadge level={member.permission} />
                   </div>
@@ -170,6 +183,41 @@ const TeamSection = ({
           </TableBody>
         </Table>
       </div>
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2 border-t border-[#E5E5E5] px-4 py-4">
+          <button
+            type="button"
+            disabled={currentPage === 1}
+            onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+            className="flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#E5E5E5] bg-white text-[#28293D] transition-all duration-150 hover:bg-[#F5F0EA] disabled:opacity-50 disabled:hover:bg-white"
+          >
+            &lt;
+          </button>
+          {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+            <button
+              key={page}
+              type="button"
+              onClick={() => onPageChange(page)}
+              className={cn(
+                "flex size-9 cursor-pointer items-center justify-center rounded-[8px] text-[14px] font-semibold transition-all duration-150",
+                page === currentPage
+                  ? "bg-primary text-white shadow-2xs"
+                  : "border border-[#E5E5E5] bg-white text-[#28293D] hover:bg-[#F5F0EA]",
+              )}
+            >
+              {page}
+            </button>
+          ))}
+          <button
+            type="button"
+            disabled={currentPage === totalPages}
+            onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+            className="flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#E5E5E5] bg-white text-[#28293D] transition-all duration-150 hover:bg-[#F5F0EA] disabled:opacity-50 disabled:hover:bg-white"
+          >
+            &gt;
+          </button>
+        </div>
+      )}
     </SectionCard>
   );
 };

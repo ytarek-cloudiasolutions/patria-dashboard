@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Clock, Tablet, Trash2 } from "lucide-react";
+import { Clock, Eye, Loader2, Tablet, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AudienceSegmentCards } from "../common/AudienceSegmentCards";
 import { GenderSelector } from "../common/GenderSelector";
@@ -10,7 +10,17 @@ import {
   SetTimePickerModal,
   getFormattedLocalTime,
 } from "../modals/SetTimePickerModal";
-import marketingApi, { type AudienceSegmentCounts, type BackendGender, type MarketingCampaign } from "../../api/marketingApi";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/shared/components/ui/dialog";
+import marketingApi, {
+  getMarketingErrorMessage,
+  type AudienceSegmentCounts,
+  type BackendGender,
+  type MarketingCampaign,
+} from "../../api/marketingApi";
 import type { AudienceCriteria, ScheduledNotificationDraft } from "../../types";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
@@ -65,8 +75,12 @@ export const ScheduledNotificationsTab = () => {
 
   const [isTimePickerOpen, setIsTimePickerOpen] = useState(false);
   const [isScheduling, setIsScheduling] = useState(false);
-  const [scheduled, setScheduled] = useState<MarketingCampaign[]>([]);
+  const [campaigns, setCampaigns] = useState<MarketingCampaign[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(true);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+  const [detailsCampaign, setDetailsCampaign] =
+    useState<MarketingCampaign | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,20 +93,32 @@ export const ScheduledNotificationsTab = () => {
 
   const targetCount = segmentCounts?.[criteria.segment];
 
-  const fetchScheduled = useCallback(async () => {
+  const fetchCampaigns = useCallback(async () => {
+    setIsLoadingList(true);
     try {
-      const campaigns = await marketingApi.getCampaigns({ status: "scheduled" });
-      setScheduled(campaigns.sort((a, b) => new Date(a.scheduledAt || 0).getTime() - new Date(b.scheduledAt || 0).getTime()));
+      const loadedCampaigns = await marketingApi.getCampaigns({
+        status: "scheduled",
+      });
+      setCampaigns(
+        loadedCampaigns.sort((a, b) => {
+          const difference =
+            new Date(a.scheduledAt || 0).getTime() -
+            new Date(b.scheduledAt || 0).getTime();
+          return difference;
+        }),
+      );
     } catch (err) {
-      console.error("Failed to load scheduled campaigns:", err);
+      showErrorToast(
+        getMarketingErrorMessage(err, t("Failed to load campaigns")),
+      );
     } finally {
       setIsLoadingList(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
-    fetchScheduled();
-  }, [fetchScheduled]);
+    fetchCampaigns();
+  }, [fetchCampaigns]);
 
   const handleSchedule = async () => {
     if (!draft.title.trim() || !draft.message.trim()) {
@@ -105,7 +131,7 @@ export const ScheduledNotificationsTab = () => {
     }
 
     const { hours, minutes } = parseDisplayTime(draft.time);
-    const scheduledAt = new Date(draft.onceDate);
+    const scheduledAt = new Date(`${draft.onceDate}T00:00:00`);
     scheduledAt.setHours(hours, minutes, 0, 0);
 
     if (scheduledAt.getTime() <= Date.now()) {
@@ -115,7 +141,7 @@ export const ScheduledNotificationsTab = () => {
 
     setIsScheduling(true);
     try {
-      await marketingApi.sendAppNotification({
+      const campaign = await marketingApi.sendAppNotification({
         title: draft.title.trim(),
         body: draft.message.trim(),
         segment: criteria.segment,
@@ -123,14 +149,19 @@ export const ScheduledNotificationsTab = () => {
         interests: criteria.interests,
         scheduledAt: scheduledAt.toISOString(),
       });
+      if (campaign.status === "failed") {
+        showErrorToast(campaign.error || t("Failed to schedule notification"));
+        return;
+      }
       showSuccessToast(
         t("Notification scheduled for {time} successfully!").replace("{time}", draft.time)
       );
       setDraft((prev) => ({ ...prev, title: "", message: "" }));
-      fetchScheduled();
+      void fetchCampaigns();
     } catch (err: unknown) {
-      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      showErrorToast(message || t("Failed to schedule notification"));
+      showErrorToast(
+        getMarketingErrorMessage(err, t("Failed to schedule notification")),
+      );
     } finally {
       setIsScheduling(false);
     }
@@ -139,11 +170,26 @@ export const ScheduledNotificationsTab = () => {
   const handleCancel = async (id: string) => {
     try {
       await marketingApi.cancelCampaign(id);
-      setScheduled((prev) => prev.filter((c) => c._id !== id));
+      setCampaigns((previous) =>
+        previous.filter((campaign) => campaign._id !== id),
+      );
       showSuccessToast(t("Scheduled notification cancelled"));
     } catch (err: unknown) {
-      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      showErrorToast(message || t("Failed to cancel"));
+      showErrorToast(getMarketingErrorMessage(err, t("Failed to cancel")));
+    }
+  };
+
+  const handleViewDetails = async (id: string) => {
+    setIsDetailsOpen(true);
+    setIsLoadingDetails(true);
+    setDetailsCampaign(null);
+    try {
+      setDetailsCampaign(await marketingApi.getCampaignDetails(id));
+    } catch (err: unknown) {
+      showErrorToast(getMarketingErrorMessage(err, t("Failed to load campaign details")));
+      setIsDetailsOpen(false);
+    } finally {
+      setIsLoadingDetails(false);
     }
   };
 
@@ -189,33 +235,54 @@ export const ScheduledNotificationsTab = () => {
           <AudienceSummaryBadges customerCount={targetCount} />
         </div>
 
-        {/* Upcoming scheduled sends */}
+        {/* Campaigns */}
         <div className="w-full p-6 bg-white rounded-[12px] border border-[#CACBD4] flex flex-col gap-3">
-          <h3 className="text-[#1A1A1A] text-base font-semibold font-['Montserrat',sans-serif] tracking-tight">
-            {t("Upcoming")}
-          </h3>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-[#1A1A1A] text-base font-semibold font-['Montserrat',sans-serif] tracking-tight">
+              {t("Upcoming")}
+            </h3>
+          </div>
           {isLoadingList ? (
             <div className="py-6 text-center text-xs text-[#8B8B8B]">{t("Loading...")}</div>
-          ) : scheduled.length === 0 ? (
-            <div className="py-6 text-center text-xs text-[#8B8B8B]">{t("No scheduled notifications.")}</div>
+          ) : campaigns.length === 0 ? (
+            <div className="py-6 text-center text-xs text-[#8B8B8B]">
+              {t("No scheduled notifications.")}
+            </div>
           ) : (
             <div className="flex flex-col divide-y divide-[#E5E5E5]">
-              {scheduled.map((c) => (
+              {campaigns.map((c) => (
                 <div key={c._id} className="py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-black truncate">{c.title || c.message}</div>
                     <div className="text-xs text-[#8B8B8B]">
-                      {c.scheduledAt ? new Date(c.scheduledAt).toLocaleString() : "-"} · {t(c.audience.segment)}
+                      {c.scheduledAt
+                        ? new Date(
+                            c.scheduledAt,
+                          ).toLocaleString()
+                        : "-"}{" "}
+                      · {t(c.audience?.segment || "all")} · {t(c.channel)}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCancel(c._id)}
-                    className="shrink-0 p-2 rounded-md text-[#C90000] hover:bg-[#FBE9E9] transition-colors"
-                    aria-label={t("Cancel")}
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleViewDetails(c._id)}
+                      className="rounded-md p-2 text-[#595959] hover:bg-[#F5F0EA] hover:text-[#8F6900] transition-colors cursor-pointer"
+                      aria-label={t("View campaign details")}
+                    >
+                      <Eye className="size-4" />
+                    </button>
+                    {c.status === "scheduled" && (
+                      <button
+                        type="button"
+                        onClick={() => handleCancel(c._id)}
+                        className="shrink-0 p-2 rounded-md text-[#C90000] hover:bg-[#FBE9E9] transition-colors cursor-pointer"
+                        aria-label={t("Cancel")}
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -307,6 +374,7 @@ export const ScheduledNotificationsTab = () => {
             value={draft.onceDate || currentDate}
             onChange={(date) => setDraft((prev) => ({ ...prev, onceDate: date }))}
             placeholder="dd/MM/YYYY"
+            className="w-full"
             buttonClassName="h-11 sm:h-12 rounded-xl border-[#CACBD4] text-sm text-[#1A1A1A] font-['Montserrat',sans-serif] focus:border-[#8F6900]"
             popoverPlacement="bottom-right"
             withBackdrop
@@ -345,6 +413,91 @@ export const ScheduledNotificationsTab = () => {
         onClose={() => setIsTimePickerOpen(false)}
         onSave={(time) => setDraft((prev) => ({ ...prev, time }))}
       />
+
+      <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+          <DialogTitle>{t("Campaign details")}</DialogTitle>
+          {isLoadingDetails ? (
+            <div className="flex h-40 items-center justify-center">
+              <Loader2 className="size-8 animate-spin text-primary" />
+            </div>
+          ) : detailsCampaign ? (
+            <div className="flex flex-col gap-4">
+              <div>
+                <p className="text-sm font-semibold text-[#1A1A1A]">
+                  {detailsCampaign.title || t(detailsCampaign.channel)}
+                </p>
+                <p className="mt-1 text-xs text-[#595959]">
+                  {t(detailsCampaign.status)} · {t(detailsCampaign.channel)}
+                </p>
+              </div>
+              <p className="whitespace-pre-wrap break-words rounded-lg bg-[#F8F8F8] p-3 text-sm text-[#1A1A1A]">
+                {detailsCampaign.message}
+              </p>
+              {detailsCampaign.image && (
+                <img
+                  src={detailsCampaign.image}
+                  alt=""
+                  className="max-h-56 w-full rounded-lg object-contain"
+                />
+              )}
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <div className="text-xs text-[#8B8B8B]">{t("Audience")}</div>
+                  <div className="font-medium">{t(detailsCampaign.audience?.segment || "all")}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-[#8B8B8B]">{t("Gender")}</div>
+                  <div className="font-medium">{t(detailsCampaign.audience?.gender || "all")}</div>
+                </div>
+                <div className="col-span-2">
+                  <div className="text-xs text-[#8B8B8B]">{t("Interests")}</div>
+                  <div className="font-medium">
+                    {detailsCampaign.audience?.interests?.length
+                      ? detailsCampaign.audience.interests
+                          .map((interest) => interest.name)
+                          .join(", ")
+                      : "-"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-[#8B8B8B]">{t("Scheduled at")}</div>
+                  <div className="font-medium">
+                    {detailsCampaign.scheduledAt
+                      ? new Date(detailsCampaign.scheduledAt).toLocaleString()
+                      : "-"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-[#8B8B8B]">{t("Sent at")}</div>
+                  <div className="font-medium">
+                    {detailsCampaign.sentAt
+                      ? new Date(detailsCampaign.sentAt).toLocaleString()
+                      : "-"}
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3 rounded-lg bg-[#F5F0EA] p-3 text-center">
+                {[
+                  [t("Targeted"), detailsCampaign.stats?.targeted ?? 0],
+                  [t("Sent"), detailsCampaign.stats?.sent ?? 0],
+                  [t("Failed"), detailsCampaign.stats?.failed ?? 0],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex flex-col">
+                    <span className="text-xs text-[#595959]">{label}</span>
+                    <span className="text-base font-semibold text-[#1A1A1A]">{value}</span>
+                  </div>
+                ))}
+              </div>
+              {detailsCampaign.error && (
+                <p className="rounded-lg bg-[#FFF3F3] p-3 text-sm text-[#7A1515]">
+                  {detailsCampaign.error}
+                </p>
+              )}
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

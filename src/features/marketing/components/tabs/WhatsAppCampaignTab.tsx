@@ -12,7 +12,11 @@ import { GenderSelector } from "../common/GenderSelector";
 import { CategoryInterestChips } from "../common/CategoryInterestChips";
 import { AudienceSummaryBadges } from "../common/AudienceSummaryBadges";
 import { RecipientListCard } from "../common/RecipientListCard";
-import marketingApi, { type AudienceSegmentCounts, type BackendGender } from "../../api/marketingApi";
+import marketingApi, {
+  getMarketingErrorMessage,
+  type AudienceSegmentCounts,
+  type BackendGender,
+} from "../../api/marketingApi";
 import { sendWhatsAppBroadcast } from "@/features/offers/api/offersApi";
 import type {
   AudienceCriteria,
@@ -62,6 +66,8 @@ export const WhatsAppCampaignTab = () => {
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const [testPhone, setTestPhone] = useState("");
+  const [isSendingTest, setIsSendingTest] = useState(false);
 
   useEffect(() => {
     if (mode !== "audience") return;
@@ -178,10 +184,41 @@ export const WhatsAppCampaignTab = () => {
       );
       setDraft((prev) => ({ ...prev, message: "" }));
     } catch (err: unknown) {
-      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      showErrorToast(message || t("Failed to send campaign"));
+      showErrorToast(getMarketingErrorMessage(err, t("Failed to send campaign")));
     } finally {
       setIsSending(false);
+    }
+  };
+
+  const handleSendTest = async () => {
+    if (!testPhone.trim()) {
+      showErrorToast(t("Please enter a valid phone number."));
+      return;
+    }
+    if (!draft.message.trim()) {
+      showErrorToast(t("Please write a message before sending a test."));
+      return;
+    }
+
+    setIsSendingTest(true);
+    try {
+      await marketingApi.testSend({
+        channel: "whatsapp",
+        phone: testPhone.trim(),
+        message: draft.message.trim(),
+      });
+      showSuccessToast(
+        t("Test WhatsApp message sent successfully to {phone}").replace(
+          "{phone}",
+          testPhone.trim(),
+        ),
+      );
+    } catch (err: unknown) {
+      showErrorToast(
+        getMarketingErrorMessage(err, t("Failed to send test message")),
+      );
+    } finally {
+      setIsSendingTest(false);
     }
   };
 
@@ -441,7 +478,31 @@ export const WhatsAppCampaignTab = () => {
                   : String(recipients.length)
               )}
         </button>
+
+        <div className="self-stretch h-px bg-[#CACBD4]" />
+
+        <div className="self-stretch p-5 rounded-xl border border-[#CACBD4] flex flex-col gap-3">
+          <div className="text-sm font-semibold text-[#1A1A1A]">
+            {t("Test WhatsApp message")}
+          </div>
+          <input
+            type="text"
+            value={testPhone}
+            onChange={(e) => setTestPhone(e.target.value)}
+            placeholder="01XXXXXXXX"
+            className="h-11 w-full rounded-xl border border-[#CACBD4] px-3 text-sm text-black focus:outline-none focus:border-[#8F6900]"
+          />
+          <button
+            type="button"
+            onClick={handleSendTest}
+            disabled={isSendingTest}
+            className="h-10 rounded-[5px] border border-[#8F6900] text-xs font-semibold text-[#8F6900] hover:bg-[#FAF6EB] cursor-pointer disabled:opacity-50"
+          >
+            {isSendingTest ? t("Sending...") : t("Send Test")}
+          </button>
+        </div>
       </div>
+
     </div>
   );
 };

@@ -16,18 +16,24 @@ import { formatEgp } from "../utils";
 
 type EmployeeAccountsDialogProps = {
   open: boolean;
+  refreshKey?: number;
   onOpenChange: (open: boolean) => void;
   onPay: (account: EmployeeAccount) => void;
 };
 
 const EmployeeAccountsDialog = ({
   open,
+  refreshKey = 0,
   onOpenChange,
   onPay,
 }: EmployeeAccountsDialogProps) => {
   const { t } = useTranslation();
   const [accounts, setAccounts] = useState<EmployeeAccount[]>([]);
   const [loading, setLoading] = useState(false);
+  const today = new Date();
+  const daysLeftInMonth =
+    new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate() -
+    today.getDate();
 
   useEffect(() => {
     if (!open) return;
@@ -54,8 +60,19 @@ const EmployeeAccountsDialog = ({
           })),
           payBook: (a.payBook || []).map((o: any) => ({
             amount: o.total || 0,
-            method: (o.paymentMethod || "cash").toLowerCase() === "card" ? "Card" : "Cash",
-            date: o.createdAt ? new Date(o.createdAt).toLocaleDateString() : "",
+            method:
+              (o.paymentMethod || "cash").toLowerCase() === "card"
+                ? "Card"
+                : (o.paymentMethod || "cash").toLowerCase() === "mix"
+                  ? "Mix"
+                  : (o.paymentMethod || "cash").toLowerCase() === "instapay"
+                    ? "InstaPay"
+                    : "Cash",
+            date: o.createdAt
+              ? Number.isNaN(new Date(o.createdAt).getTime())
+                ? ""
+                : new Date(o.createdAt).toLocaleString()
+              : "",
           })),
         }));
         // Only staff who actually owe something belong on this screen.
@@ -63,7 +80,7 @@ const EmployeeAccountsDialog = ({
       })
       .catch(() => setAccounts([]))
       .finally(() => setLoading(false));
-  }, [open]);
+  }, [open, refreshKey]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -99,9 +116,7 @@ const EmployeeAccountsDialog = ({
                   </p>
                   <div className="flex items-center justify-center rounded-[30px] outline outline-1 outline-offset-[-1px] outline-[#C7861E] bg-[rgba(254,154,0,0.10)] px-3 py-1">
                     <span className="text-xs font-semibold tracking-[0.22px] text-[#C7861E]">
-                      {account.pendingOrders.length > 0
-                        ? `${account.pendingOrders.length} ${t("unpaid orders")}`
-                        : "30 days left"}
+                      {`${daysLeftInMonth} ${t("days left")}`}
                     </span>
                   </div>
                 </div>
