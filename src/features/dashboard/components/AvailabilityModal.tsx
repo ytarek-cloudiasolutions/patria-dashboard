@@ -14,10 +14,15 @@ import {
 import SearchInputField from "@/shared/components/SearchInputField";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { useCategories } from "@/features/categories/hooks/useCategories";
-import { getProducts, updateProduct } from "@/features/products/api/productsApi";
+import {
+  getProducts,
+  toggleProductStatus,
+  updateProduct,
+} from "@/features/products/api/productsApi";
 import { mapProducts } from "@/features/products/utils/productMappers";
 import type { Product } from "@/features/products/types";
 import { getSocket } from "@/shared/lib/socket";
+import { showErrorToast } from "@/shared/utils/toast";
 
 export type ProductTarget =
   | "app_only"
@@ -247,6 +252,7 @@ export const AvailabilityModal: FC<AvailabilityModalProps> = ({
 
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isFetching, setIsFetching] = useState(false);
+  const [isSavingTarget, setIsSavingTarget] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<CategoryModalItem | null>(null);
   const [categorySearch, setCategorySearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
@@ -286,12 +292,14 @@ export const AvailabilityModal: FC<AvailabilityModalProps> = ({
       const mapped = mapProducts(Array.isArray(rawList) ? (rawList as never[]) : []);
       setAllProducts(mapped);
       onSummaryChange?.(computeAvailabilitySummary(mapped));
-    } catch (err) {
-      console.error("Failed to load products/categories in AvailabilityModal", err);
+    } catch (error) {
+      showErrorToast(
+        error instanceof Error ? error.message : t("Failed to load products"),
+      );
     } finally {
       setIsFetching(false);
     }
-  }, [getCategories, onSummaryChange]);
+  }, [getCategories, onSummaryChange, t]);
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const debouncedLoadData = useCallback(() => {
@@ -501,6 +509,9 @@ export const AvailabilityModal: FC<AvailabilityModalProps> = ({
     if (!productTargetModal.product) return;
     const productId = productTargetModal.product.id;
     const target = productTargetModal.selectedTarget;
+    const isCurrentlyActive =
+      productTargetModal.product.status !== "Disabled (All)";
+    const shouldBeActive = target !== "deactivate";
 
     let newStatus: ProductModalItem["status"] = "Active (All)";
     const formData = new FormData();
@@ -509,61 +520,68 @@ export const AvailabilityModal: FC<AvailabilityModalProps> = ({
       newStatus = "App Only";
       formData.append("showInApp", "true");
       formData.append("showInPos", "false");
-      formData.append("isActive", "true");
     } else if (target === "pos_only") {
       newStatus = "POS Only";
       formData.append("showInApp", "false");
       formData.append("showInPos", "true");
-      formData.append("isActive", "true");
     } else if (target === "everywhere") {
       newStatus = "Active (All)";
       formData.append("showInApp", "true");
       formData.append("showInPos", "true");
-      formData.append("isActive", "true");
     } else if (target === "deactivate") {
       newStatus = "Disabled (All)";
       formData.append("showInApp", "false");
       formData.append("showInPos", "false");
-      formData.append("isActive", "false");
     }
 
-    // Update locally in allProducts immediately
-    setAllProducts((prev) =>
-      prev.map((p) => {
-        if (p.id === productId) {
-          return {
-            ...p,
-            showInApp: target === "app_only" || target === "everywhere",
-            showInPos: target === "pos_only" || target === "everywhere",
-            available: target !== "deactivate",
-            isActive: target !== "deactivate",
-          };
-        }
-        return p;
-      })
-    );
-
-    // Update in local fallback map
-    if (selectedCategory) {
-      setLocalFallbackProducts((prev) => {
-        const catKey = selectedCategory.id.toLowerCase();
-        const catList = prev[catKey] ?? DEFAULT_PRODUCTS;
-        return {
-          ...prev,
-          [catKey]: catList.map((p) =>
-            p.id === productId ? { ...p, status: newStatus } : p
-          ),
-        };
-      });
-    }
-
-    setProductTargetModal({ open: false, product: null, selectedTarget: "everywhere" });
-
-    // Persist change to backend
+    setIsSavingTarget(true);
     try {
       await updateProduct(productId, formData);
-    } catch (err) {
-      console.warn("Could not save product availability directly to backend", err);
+      if (isCurrentlyActive !== shouldBeActive) {
+        await toggleProductStatus(productId);
+      }
+
+      setAllProducts((prev) =>
+        prev.map((p) =>
+          p.id === productId
+            ? {
+                ...p,
+                showInApp: target === "app_only" || target === "everywhere",
+                showInPos: target === "pos_only" || target === "everywhere",
+                available: shouldBeActive,
+                isActive: shouldBeActive,
+              }
+            : p,
+        ),
+      );
+
+      if (selectedCategory) {
+        setLocalFallbackProducts((prev) => {
+          const catKey = selectedCategory.id.toLowerCase();
+          const catList = prev[catKey] ?? DEFAULT_PRODUCTS;
+          return {
+            ...prev,
+            [catKey]: catList.map((p) =>
+              p.id === productId ? { ...p, status: newStatus } : p,
+            ),
+          };
+        });
+      }
+
+      setProductTargetModal({
+        open: false,
+        product: null,
+        selectedTarget: "everywhere",
+      });
+    } catch (error) {
+      showErrorToast(
+        error instanceof Error
+          ? error.message
+          : t("Failed to update product availability"),
+      );
+      await loadData();
+    } finally {
+      setIsSavingTarget(false);
     }
   };
 
@@ -1026,7 +1044,8 @@ export const AvailabilityModal: FC<AvailabilityModalProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmTargetChange}
-                className="h-14 px-7 py-4 bg-[#8F6900] rounded-[5px] flex justify-center items-center gap-3 cursor-pointer"
+                disabled={isSavingTarget}
+                className="h-14 px-7 py-4 bg-[#8F6900] rounded-[5px] flex justify-center items-center gap-3 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <span className="text-white text-base font-semibold font-['Montserrat'] leading-6">
                   {t("Confirm")}

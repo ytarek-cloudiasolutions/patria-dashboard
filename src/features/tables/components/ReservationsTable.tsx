@@ -73,6 +73,11 @@ const formatDisplayDate = (isoString: string) => {
   });
 };
 
+const getReservationTableNumber = (reservation: Reservation) =>
+  typeof reservation.tableId === "object" && reservation.tableId
+    ? reservation.tableId.number
+    : "";
+
 const RowActions = ({
   reservation,
   isLoading,
@@ -188,7 +193,9 @@ const ReservationsTable = ({
                     <p className="mb-0.5 font-semibold uppercase tracking-wide text-[#8B8B8B]">
                       {t("TABLE")}
                     </p>
-                    <p className="text-[#28293D]">{r.tableId?.number ?? ""}</p>
+                    <p className="text-[#28293D]">
+                      {getReservationTableNumber(r)}
+                    </p>
                   </div>
                 </div>
                 <RowActions
@@ -260,7 +267,7 @@ const ReservationsTable = ({
                       className="px-6 py-4 text-[14px] text-[#28293D]"
                       dir="ltr"
                     >
-                      {r.tableId?.number ?? ""}
+                      {getReservationTableNumber(r)}
                     </TableCell>
                     <TableCell className="px-6 py-4" dir="ltr">
                       <ReservationStatusSelect

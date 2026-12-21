@@ -41,6 +41,17 @@ export const updateOrderStatus = async (orderId: string, status: string) => {
   return response.data;
 };
 
+export const updateOrderItems = async (
+  orderId: string,
+  items: CreateOrderRequest["items"],
+) => {
+  const response = await api.put<UpdateOrderResponse>(
+    ORDER_ENDPOINTS.ORDER_BY_ID(orderId),
+    { items },
+  );
+  return response.data;
+};
+
 export const deleteOrder = async (orderId: string) => {
   const response = await api.delete<DeleteOrderResponse>(
     ORDER_ENDPOINTS.ORDER_BY_ID(orderId),
@@ -50,7 +61,7 @@ export const deleteOrder = async (orderId: string) => {
 
 export const payOrder = async (
   orderId: string,
-  paymentMethod: "cash" | "card" | "mix" | string,
+  paymentMethod: string,
 ) => {
   const response = await api.patch(ORDER_ENDPOINTS.PAY_ORDER(orderId), {
     paymentMethod,
@@ -63,6 +74,7 @@ export const ordersApi = {
   createOrder,
   getOrderById,
   updateOrderStatus,
+  updateOrderItems,
   deleteOrder,
   payOrder,
 };

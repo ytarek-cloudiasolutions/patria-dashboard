@@ -5,7 +5,7 @@ export interface ApprovalRequest {
   orderId: string;
   requestedBy: string;
   discount: string;
-  approvedBy: string;
+  respondedBy: string;
   status: ApprovalStatus;
   date: string;
 }

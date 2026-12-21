@@ -16,7 +16,10 @@ import { playNotificationSound } from "@/shared/lib/notificationSound";
 import OrderDetailsDialog from "../components/OrderDetailsDialog";
 import { formatTimeAgo } from "@/shared/utils/dateUtils";
 import { printKitchenOrderReceipt } from "../utils/printReceipt";
-import { formatKitchenOrderId } from "../utils/orderUtils";
+import {
+  formatKitchenOrderId,
+  getKitchenOrderTableLabel,
+} from "../utils/orderUtils";
 
 const KITCHEN_STATIONS: Record<string, { name: string; color: string; bg: string }> = {
   barista: { name: "Barista", color: "#F9A825", bg: "#FE9A001A" },
@@ -58,22 +61,13 @@ function getCustomerPhone(order: KitchenOrder): string {
 
 interface OrderCardProps {
   order: KitchenOrder;
-  onStatusChange: (id: string, status: string) => void;
-  stationColor: string;
   onCardClick: (order: KitchenOrder) => void;
   onPrint?: (order: KitchenOrder) => void;
 }
 
-const ApiKitchenOrderCard = ({ order, onStatusChange, stationColor, onCardClick, onPrint }: OrderCardProps) => {
+const ApiKitchenOrderCard = ({ order, onCardClick, onPrint }: OrderCardProps) => {
   const { t } = useTranslation();
   const statusStyle = STATUS_STYLE[order.status] ?? STATUS_STYLE.pending;
-  const nextStatus: Record<string, string> = {
-    pending: "confirmed",
-    confirmed: "preparing",
-    preparing: "ready",
-    ready: "served",
-  };
-  const next = nextStatus[order.status];
 
   // Get order type style with fallback
   const typeKey = (order.type ?? "dine_in").toLowerCase();
@@ -85,6 +79,7 @@ const ApiKitchenOrderCard = ({ order, onStatusChange, stationColor, onCardClick,
   };
 
   const items = order.items ?? [];
+  const tableLabel = getKitchenOrderTableLabel(order);
   const hasMore = items.length > 2;
   const displayedItems = hasMore ? items.slice(0, 2) : items;
   const remainingCount = items.length - 2;
@@ -129,7 +124,7 @@ const ApiKitchenOrderCard = ({ order, onStatusChange, stationColor, onCardClick,
           <div className="flex items-center gap-1">
             <UserRound className="size-3.5" />
             {getCustomerName(order)}
-            {order.table && <span className="ml-2 text-[#8B8B8B]">· {t("Table")} {order.table}</span>}
+            {tableLabel && <span className="ml-2 text-[#8B8B8B]">· {t("Table")} {tableLabel}</span>}
           </div>
           {getCustomerPhone(order) && (
             <div className="flex items-center gap-1">
@@ -166,22 +161,8 @@ const ApiKitchenOrderCard = ({ order, onStatusChange, stationColor, onCardClick,
           </button>
         )}
 
-        {next && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onStatusChange(order._id, next);
-            }}
-            className="mt-auto w-full rounded-[8px] py-2 text-[13px] font-semibold text-white transition-all duration-150 mb-3 cursor-pointer hover:opacity-90 hover:shadow-xs active:scale-[0.98]"
-            style={{ backgroundColor: stationColor }}
-          >
-            {t(`Mark as ${STATUS_STYLE[next]?.label ?? next}`)}
-          </button>
-        )}
-
         <div
-          className={`${!next ? "mt-auto" : ""} w-full rounded-[30px] border px-3 py-1.5 text-center text-[12px] font-semibold`}
+          className="mt-auto w-full rounded-[30px] border px-3 py-1.5 text-center text-[12px] font-semibold"
           style={{ backgroundColor: statusStyle.bg, color: statusStyle.text, borderColor: statusStyle.border }}
         >
           {t(statusStyle.label)}
@@ -196,7 +177,12 @@ const KitchenDetailsPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { kitchenId } = useParams<{ kitchenId: string }>();
-  const { kitchenOrders, loading, getKitchenOrders, updateOrderStatus } = useKitchen();
+  const {
+    kitchenOrders,
+    loading,
+    errors,
+    getKitchenOrders,
+  } = useKitchen();
   const [selectedOrder, setSelectedOrder] = useState<KitchenOrder | null>(null);
 
   const passedKitchen = (location.state as { kitchen?: Kitchen } | undefined)?.kitchen;
@@ -416,6 +402,12 @@ const KitchenDetailsPage = () => {
   const badgeClasses = isBusy
     ? "bg-[#FE9A001A] text-[#C7861E] border-[#C7861E]"
     : "bg-[#E2F4ED] text-[#059B5A] border-[#059B5A]";
+  const activeOrderCount = kitchenOrders.filter(
+    (order) => order.status === "confirmed" || order.status === "preparing",
+  ).length;
+  const requestCount = kitchenOrders.filter(
+    (order) => order.status === "pending",
+  ).length;
 
   return (
     <section className="animate-in fade-in-50 duration-300">
@@ -456,14 +448,21 @@ const KitchenDetailsPage = () => {
         </div>
 
         <div className="flex items-center gap-6">
-          {/* Summary Metrics */}
           <div className="flex items-center gap-5 text-center">
             <div className="flex flex-col">
               <span className="text-[24px] font-bold text-[#333333] leading-none">
-                {kitchenOrders.length}
+                {activeOrderCount}
               </span>
               <span className="mt-1 text-[12px] font-medium text-[#8B8B8B]">
                 {t("Active Orders")}
+              </span>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[24px] font-bold text-[#333333] leading-none">
+                {requestCount}
+              </span>
+              <span className="mt-1 text-[12px] font-medium text-[#8B8B8B]">
+                {t("Requests")}
               </span>
             </div>
           </div>
@@ -485,9 +484,25 @@ const KitchenDetailsPage = () => {
         style={{ backgroundColor: station.color }}
       />
 
+      <p
+        role="status"
+        className="mb-5 rounded-lg border border-[#C7861E]/30 bg-[#FE9A001A] px-4 py-3 text-[13px] text-[#624F1C]"
+      >
+        {t("Kitchen status updates are temporarily paused because the API updates every item on an order, including items assigned to other stations.")}
+      </p>
+
       {loading.fetch ? (
         <div className="flex flex-col items-center justify-center py-20">
           <Loader2 className="size-10 animate-spin" style={{ color: station.color }} />
+        </div>
+      ) : errors.fetch ? (
+        <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
+          <p className="text-[15px] text-[#C90000]">
+            {t("Failed to load kitchen orders")}: {errors.fetch}
+          </p>
+          <Button variant="outline" onClick={fetchOrders}>
+            {t("Retry")}
+          </Button>
         </div>
       ) : kitchenOrders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-[#8B8B8B]">
@@ -500,10 +515,6 @@ const KitchenDetailsPage = () => {
             <ApiKitchenOrderCard
               key={order._id}
               order={order}
-              stationColor={station.color}
-              onStatusChange={(id, status) =>
-                updateOrderStatus(id, { status: status as any })
-              }
               onCardClick={(ord) => setSelectedOrder(ord)}
               onPrint={(ord) => printKitchenOrderReceipt(ord, station.name)}
             />

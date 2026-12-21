@@ -23,16 +23,49 @@ import type {
   DeleteProductResponse,
 } from "./productTypes";
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 function* handleGetProducts(
   action: PayloadAction<GetProductsRequest | undefined>,
 ): Generator<any, void, any> {
   try {
-    const response: any = (yield call(getProducts, action.payload)) as any;
-    const rawProds = response.products || response.data?.products || response.data || [];
+    const { fetchAllPages, ...requestParams } = action.payload || {};
+    const response: any = (yield call(getProducts, requestParams)) as any;
+    const firstPageProducts =
+      response.products || response.data?.products || response.data || [];
+    const rawProds = Array.isArray(firstPageProducts)
+      ? [...firstPageProducts]
+      : [];
     const pag = response.pagination || response.data?.pagination || response;
-    const pageNum = pag.page || response.page || action.payload?.page || 1;
-    const totalPages = pag.pages || pag.totalPages || response.pages || response.totalPages || 1;
+    const rawPageNum = Number(pag.page || response.page || requestParams.page || 1);
+    const pageNum =
+      Number.isFinite(rawPageNum) && rawPageNum > 0 ? rawPageNum : 1;
+    const rawTotalPages = Number(
+      pag.pages || pag.totalPages || response.pages || response.totalPages || 1,
+    );
+    const totalPages =
+      Number.isFinite(rawTotalPages) && rawTotalPages > 0
+        ? rawTotalPages
+        : 1;
     const totalItems = pag.total || response.total || rawProds.length;
+
+    if (fetchAllPages && totalPages > pageNum) {
+      for (let page = pageNum + 1; page <= totalPages; page += 1) {
+        const pageResponse: unknown = yield call(getProducts, {
+          ...requestParams,
+          page,
+        });
+        const pageRoot = isRecord(pageResponse) ? pageResponse : null;
+        const pageData = isRecord(pageRoot?.data) ? pageRoot.data : null;
+        const pageProducts =
+          pageRoot?.products ?? pageData?.products ?? pageRoot?.data;
+        if (!Array.isArray(pageProducts)) {
+          throw new Error(`Products response for page ${page} was invalid`);
+        }
+        rawProds.push(...pageProducts);
+      }
+    }
 
     yield put(
       productsActions.getProductsSuccess({

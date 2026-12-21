@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Loader2,
   Minus,
@@ -28,10 +28,14 @@ import { useTranslation } from "@/shared/i18n/useTranslation";
 import type { CartItem, CartTotals, OrderType, PosCustomer } from "../types";
 import { formatEgp, lineTotal } from "../utils";
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 type OrderCartProps = {
   orderType: OrderType;
   selectedTable: string;
   customer: string;
+  customerId?: string;
   items: CartItem[];
   totals: CartTotals;
   notes: string;
@@ -41,12 +45,13 @@ type OrderCartProps = {
   isExistingOrder?: boolean;
   discountInfo?: {
     name: string;
+    discountType?: "percentage" | "fixed";
     value: number;
     amount: number;
   } | null;
   onCustomerChange: (value: string) => void;
   onCustomerPhoneChange?: (value: string) => void;
-  onCustomerFound?: () => void;
+  onCustomerFound?: (customer: PosCustomer) => void;
   onCustomerSelectionChange?: (isSelected: boolean) => void;
   onNotesChange: (value: string) => void;
   onRemoveItem: (lineId: string) => void;
@@ -62,6 +67,7 @@ const OrderCart = ({
   orderType,
   selectedTable,
   customer,
+  customerId,
   items,
   totals,
   notes,
@@ -89,6 +95,13 @@ const OrderCart = ({
   const [selectedCustomer, setSelectedCustomer] = useState<PosCustomer | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!customerId) {
+      setSelectedCustomer(null);
+      setPhoneQuery(customer);
+    }
+  }, [customer, customerId]);
+
   const cleanDiscountName =
     discountInfo?.name?.replace(/^Cashier discount:\s*/i, "").trim() || "";
 
@@ -101,30 +114,42 @@ const OrderCart = ({
         ? true
         : !sentToKitchen);
   const handleCustomerSearch = async () => {
-    const normalized = phoneQuery.replace(/\s+/g, "").trim();
+    const normalized = phoneQuery.replace(/\D/g, "");
     if (!normalized) return;
 
     setIsSearchingCustomer(true);
     setSearchError(null);
 
     try {
-      const response = await api.get(`/customers/by-phone/${normalized}`);
-      const raw = response.data?.data ?? response.data?.customer ?? response.data;
-      const c = Array.isArray(raw) ? raw[0] : raw;
+      const response = await api.get("/customers", {
+        params: { search: normalized, limit: 100 },
+      });
+      const customers: unknown = response.data?.data;
+      if (!Array.isArray(customers)) {
+        throw new Error("Customer search response did not contain a list");
+      }
+      const normalizedPhone = normalized.replace(/\D/g, "");
+      const customerRecords = customers.filter(isRecord);
+      const c = customerRecords.find(
+        (candidate) =>
+          String(candidate.phone || "").replace(/\D/g, "") ===
+          normalizedPhone,
+      );
+      const customerId = String(c?._id || c?.id || "");
 
-      if (c && (c.name || c.phone || c._id)) {
+      if (c && customerId && (c.name || c.phone)) {
         const found: PosCustomer = {
-          id: c._id || c.id || "cust-1",
-          name: c.name || "Customer",
-          phone: c.phone || normalized,
-          email: c.email,
-          tier: c.tier || "Bronze",
-          loyaltyPoints: c.loyaltyPoints ?? 0,
+          id: customerId,
+          name: typeof c.name === "string" ? c.name : "Customer",
+          phone: typeof c.phone === "string" ? c.phone : normalized,
+          email: typeof c.email === "string" ? c.email : undefined,
+          tier: typeof c.tier === "string" ? c.tier : "Bronze",
+          loyaltyPoints: Number(c.loyaltyPoints ?? 0),
         };
         setSelectedCustomer(found);
         onCustomerChange(found.name);
         onCustomerPhoneChange?.(found.phone);
-        onCustomerFound?.();
+        onCustomerFound?.(found);
         onCustomerSelectionChange?.(true);
         setSearchError(null);
       } else {
@@ -132,10 +157,10 @@ const OrderCart = ({
         onCustomerSelectionChange?.(false);
         setSearchError(t("No customer found with this phone number"));
       }
-    } catch (err: any) {
+    } catch {
       setSelectedCustomer(null);
       onCustomerSelectionChange?.(false);
-      setSearchError(t("No customer found with this phone number"));
+      setSearchError(t("Customer search failed. Please try again."));
     } finally {
       setIsSearchingCustomer(false);
     }

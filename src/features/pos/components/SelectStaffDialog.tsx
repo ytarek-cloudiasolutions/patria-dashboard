@@ -12,13 +12,46 @@ import { Input } from "@/shared/components/ui/input";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { useAuth } from "@/features/auth";
 import { showErrorToast } from "@/shared/utils/toast";
-import { STAFF_MEMBERS } from "../data";
 import type { OrderType, StaffMember } from "../types";
 import { formatEgp } from "../utils";
 import SuperAdminApprovalDialog from "./SuperAdminApprovalDialog";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const fetchAllStaff = async (): Promise<Record<string, unknown>[]> => {
+  const limit = 100;
+  const firstResponse = await api.get("/users", {
+    params: { page: 1, limit },
+  });
+  const firstPayload: unknown = firstResponse.data;
+  if (!isRecord(firstPayload) || !Array.isArray(firstPayload.data)) {
+    throw new Error("Staff response did not contain a user list");
+  }
+
+  const users = firstPayload.data.filter(isRecord);
+  const pagination = isRecord(firstPayload.pagination)
+    ? firstPayload.pagination
+    : null;
+  const reportedPages = Number(pagination?.pages ?? 1);
+  const totalPages =
+    Number.isFinite(reportedPages) && reportedPages > 0
+      ? reportedPages
+      : 1;
+
+  for (let page = 2; page <= totalPages; page += 1) {
+    const response = await api.get("/users", {
+      params: { page, limit },
+    });
+    const payload: unknown = response.data;
+    if (!isRecord(payload) || !Array.isArray(payload.data)) {
+      throw new Error(`Staff response for page ${page} was invalid`);
+    }
+    users.push(...payload.data.filter(isRecord));
+  }
+
+  return users;
+};
 
 export interface StaffOrderConfirmationData {
   staffId: string;
@@ -61,7 +94,9 @@ const SelectStaffDialog = ({
     normalizedRole === "manager";
 
   const [selectedStaffId, setSelectedStaffId] = useState("");
-  const [staffMembers, setStaffMembers] = useState<StaffMember[]>(STAFF_MEMBERS);
+  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
+  const [isStaffLoading, setIsStaffLoading] = useState(false);
+  const [staffLoadFailed, setStaffLoadFailed] = useState(false);
   const [discountType, setDiscountType] = useState<"without_discount" | "percentage" | "fixed">("without_discount");
   const [discountValue, setDiscountValue] = useState("20");
   const [discountReason, setDiscountReason] = useState("");
@@ -86,11 +121,14 @@ const SelectStaffDialog = ({
     setIsApprovalOpen(false);
     setIsStaffDropdownOpen(false);
     setIsDiscountDropdownOpen(false);
+    setStaffMembers([]);
+    setIsStaffLoading(true);
+    setStaffLoadFailed(false);
 
     let active = true;
-    const usersRequest = api
-      .get("/users", { params: { limit: 100 } })
+    const usersRequest = fetchAllStaff()
       .catch((error) => {
+        if (active) setStaffLoadFailed(true);
         showErrorToast(error?.response?.data?.message || t("Failed to load staff"));
         return null;
       });
@@ -104,19 +142,16 @@ const SelectStaffDialog = ({
         return null;
       });
 
-    Promise.all([usersRequest, accountsRequest]).then(([usersRes, accountsRes]) => {
+    Promise.all([usersRequest, accountsRequest]).then(([users, accountsRes]) => {
       if (!active) return;
-
-      const usersPayload: unknown = usersRes?.data;
-      const userRecords = isRecord(usersPayload) ? usersPayload.data : usersPayload;
-      const users = Array.isArray(userRecords) ? userRecords.filter(isRecord) : [];
 
       const accountsPayload: unknown = accountsRes?.data;
       const accountsRoot = isRecord(accountsPayload) ? accountsPayload : null;
-      const nestedAccounts = accountsRoot?.data;
-      const accountsData = isRecord(nestedAccounts)
-        ? nestedAccounts.accounts
-        : accountsRoot?.accounts;
+      const accountsData = accountsRoot?.accounts;
+      const accountsAvailable = Array.isArray(accountsData);
+      if (accountsRes && !accountsAvailable) {
+        showErrorToast(t("Failed to load employee account balances"));
+      }
       const accounts = Array.isArray(accountsData)
         ? accountsData.filter(isRecord)
         : [];
@@ -133,33 +168,20 @@ const SelectStaffDialog = ({
         balances.set(staffId, Number.isFinite(amount) ? amount : 0);
       });
 
-      if (users.length > 0) {
-        setStaffMembers(
-          users.map((user) => {
-            const id = String(user._id || user.id || "");
-            return {
-              id,
-              name: String(user.name || user.email || "Staff Member"),
-              role: String(user.role || "Staff"),
-              remaining: balances.get(id) ?? 0,
-            };
-          }),
-        );
-      } else if (usersRes) {
-        setStaffMembers(
-          STAFF_MEMBERS.map((staff) => ({
-            ...staff,
-            remaining: balances.get(staff.id) ?? 0,
-          })),
-        );
-      } else {
-        setStaffMembers(
-          STAFF_MEMBERS.map((staff) => ({
-            ...staff,
-            remaining: balances.get(staff.id) ?? 0,
-          })),
-        );
-      }
+      setStaffMembers(
+        (users || []).flatMap((user) => {
+          const id = String(user._id || user.id || "");
+          if (!id) return [];
+          return [{
+            id,
+            name: String(user.name || user.email || "Staff Member"),
+            role: String(user.role || "Staff"),
+            remaining: accountsAvailable ? balances.get(id) ?? 0 : undefined,
+          }];
+        }),
+      );
+    }).finally(() => {
+      if (active) setIsStaffLoading(false);
     });
 
     return () => {
@@ -289,7 +311,13 @@ const SelectStaffDialog = ({
               />
             </div>
 
-            {selectedStaff && (
+            {staffLoadFailed ? (
+              <p className="text-sm text-[#C90000]">{t("Failed to load staff")}</p>
+            ) : !isStaffLoading && staffMembers.length === 0 ? (
+              <p className="text-sm text-[#8B8B8B]">{t("No staff available")}</p>
+            ) : null}
+
+            {selectedStaff && selectedStaff.remaining !== undefined && (
               <div className="flex flex-col gap-1 rounded-[12px] border-[1.25px] border-dashed border-[#8F6900] bg-[#FAFAF7] px-3 py-3">
                 <span className="text-[12px] font-normal leading-[16.8px] tracking-[0.24px] text-[#8B8B8B]">
                   {t("Remaining amount")}
@@ -397,6 +425,7 @@ const SelectStaffDialog = ({
               type="button"
               onClick={handleConfirmOrder}
               disabled={
+                isStaffLoading ||
                 !selectedStaffId ||
                 (discountType !== "without_discount" && (!discountValue || Number(discountValue) <= 0))
               }

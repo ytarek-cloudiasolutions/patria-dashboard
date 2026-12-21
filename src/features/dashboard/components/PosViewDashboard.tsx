@@ -20,6 +20,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { useTranslation } from "@/shared/i18n/useTranslation";
+import { showErrorToast } from "@/shared/utils/toast";
 import { useTables } from "@/features/tables/hooks/useTables";
 import { api } from "@/config/api";
 import type { LiveOrder, OrderStatus } from "../types";
@@ -176,23 +177,30 @@ export const PosViewDashboard: React.FC<PosViewDashboardProps> = ({
     const fetchCounts = async () => {
       try {
         const [pendingRes, preparingRes, readyRes] = await Promise.all([
-          api.get("/orders", { params: { status: "pending", limit: 1 } }),
-          api.get("/orders", { params: { status: "preparing", limit: 1 } }),
-          api.get("/orders", { params: { status: "ready", limit: 1 } }),
+          api.get<{ pagination?: { total?: number } }>("/orders", {
+            params: { status: "pending", limit: 1 },
+          }),
+          api.get<{ pagination?: { total?: number } }>("/orders", {
+            params: { status: "preparing", limit: 1 },
+          }),
+          api.get<{ pagination?: { total?: number } }>("/orders", {
+            params: { status: "ready", limit: 1 },
+          }),
         ]);
 
         if (cancelled) return;
 
-        const statusTotal = (res: any) =>
-          res.data?.pagination?.total ?? res.data?.data?.pagination?.total ?? 0;
-
         setInternalStatusCounts({
-          pending: statusTotal(pendingRes),
-          preparing: statusTotal(preparingRes),
-          onTheWay: statusTotal(readyRes),
+          pending: pendingRes.data.pagination?.total ?? 0,
+          preparing: preparingRes.data.pagination?.total ?? 0,
+          onTheWay: readyRes.data.pagination?.total ?? 0,
         });
-      } catch (err) {
-        console.error("Failed to fetch order status counts:", err);
+      } catch (error) {
+        showErrorToast(
+          error instanceof Error
+            ? error.message
+            : t("Failed to fetch order status counts"),
+        );
       }
     };
 
@@ -201,7 +209,7 @@ export const PosViewDashboard: React.FC<PosViewDashboardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [orderStatusCounts]);
+  }, [orderStatusCounts, t]);
 
   // Real tables calculations with fallbacks matching Figma
   const totalTablesCount = tables.length > 0 ? tables.length : 12;

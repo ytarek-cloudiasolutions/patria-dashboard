@@ -13,6 +13,7 @@ import cashierDiscountsApi, {
 export interface CashierDiscount {
   id: string;
   name: string;
+  discountType?: "percentage" | "fixed";
   value: number;
   requiresApproval: boolean;
   status: boolean;
@@ -45,6 +46,7 @@ const INITIAL_DISCOUNTS: CashierDiscount[] = [
 const mapApiItemToDiscount = (item: CashierDiscountItem): CashierDiscount => ({
   id: item._id || item.id || Date.now().toString(),
   name: item.name,
+  discountType: item.discountType || "percentage",
   value: item.value,
   requiresApproval: Boolean(item.requiresApproval),
   status: Boolean(item.isActive),
@@ -269,7 +271,9 @@ const CashierDiscountsSection = () => {
 
               {/* Value */}
               <div className="col-span-2 text-center text-[14px] font-semibold font-montserrat text-black tracking-[0.28px]">
-                {discount.value}%
+                {discount.discountType === "fixed"
+                  ? `${discount.value.toFixed(2)} EGP`
+                  : `${discount.value}%`}
               </div>
 
               {/* Requires Approval Badge */}

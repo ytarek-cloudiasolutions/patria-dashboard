@@ -4,6 +4,7 @@ export interface CashierDiscountItem {
   _id?: string;
   id?: string;
   name: string;
+  discountType?: "percentage" | "fixed";
   value: number;
   requiresApproval: boolean;
   isActive: boolean;
@@ -62,6 +63,7 @@ export interface DiscountApprovalRequestItem {
     _id?: string;
     id?: string;
     name?: string;
+    discountType?: "percentage" | "fixed";
     value?: number;
   };
   requestedBy?: {
@@ -86,6 +88,7 @@ export interface DiscountApprovalRequestItem {
       }
     | string;
   createdAt?: string;
+  respondedAt?: string | null;
   updatedAt?: string;
 }
 
@@ -93,10 +96,21 @@ export interface GetDiscountRequestsResponse {
   requests: DiscountApprovalRequestItem[];
 }
 
+const extractDiscountRequests = (
+  data: GetDiscountRequestsResponse | DiscountApprovalRequestItem[],
+): DiscountApprovalRequestItem[] => {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.requests)) return data.requests;
+  throw new Error("Discount requests response did not contain a requests array");
+};
+
 export const cashierDiscountsApi = {
   getCashierDiscounts: async (): Promise<CashierDiscountItem[]> => {
     const response = await api.get<GetCashierDiscountsResponse>("/cashier-discounts");
-    return response.data?.discounts || [];
+    if (!Array.isArray(response.data?.discounts)) {
+      throw new Error("Cashier discounts response did not contain a discounts array");
+    }
+    return response.data.discounts;
   },
 
   createCashierDiscount: async (
@@ -137,8 +151,7 @@ export const cashierDiscountsApi = {
       "/cashier-discounts/requests",
       { params: { status } }
     );
-    const data: any = response.data;
-    return data?.requests || (Array.isArray(data) ? data : []);
+    return extractDiscountRequests(response.data);
   },
 
   /**
@@ -162,11 +175,11 @@ export const cashierDiscountsApi = {
    */
   applyCashierDiscount: async (
     presetId: string,
-    orderId?: string
+    orderId: string
   ): Promise<ApplyDiscountResponseData> => {
     const response = await api.post<ApplyCashierDiscountResponse>(
       `/cashier-discounts/${presetId}/apply`,
-      orderId ? { orderId } : {}
+      { orderId }
     );
     return response.data?.data || (response.data as any);
   },
@@ -236,8 +249,7 @@ export const cashierDiscountsApi = {
     const response = await api.get<GetDiscountRequestsResponse | DiscountApprovalRequestItem[]>(
       "/cashier-discounts/requests/mine"
     );
-    const data: any = response.data;
-    return data?.requests || (Array.isArray(data) ? data : []);
+    return extractDiscountRequests(response.data);
   },
 
   /**

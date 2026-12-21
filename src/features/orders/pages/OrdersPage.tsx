@@ -30,7 +30,7 @@ import TabItem from "@/shared/components/TabItem";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { useOrders } from "../hooks/useOrders";
 import { mapOrderStatusToBackend } from "../utils/orderMappers";
-import { payOrder } from "../api/ordersApi";
+import { deleteOrder, payOrder } from "../api/ordersApi";
 import { useProducts } from "@/features/products/hooks/useProducts";
 import { useLocations } from "@/features/locations/hooks/useLocations";
 import { usePermissions } from "@/features/auth/hooks/usePermissions";
@@ -56,7 +56,6 @@ const OrdersPage = () => {
     updateOrderSuccess,
     updateOrderLocal,
     createNewOrder,
-    deleteOrderValue,
     isFetchingOrders,
     isCreatingOrder,
     successMessage,
@@ -103,12 +102,16 @@ const OrdersPage = () => {
         // change. Until then, retain the current staff badge value.
         staff: counts.staff ?? previous.staff,
       }));
-    } catch {
-      // Keep the last confirmed badge values if the refresh fails.
+    } catch (error) {
+      showErrorToast(
+        error instanceof Error
+          ? error.message
+          : t("Failed to refresh order counts"),
+      );
     } finally {
       setCountsLoaded(true);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (isFetchingProducts) {
@@ -141,24 +144,6 @@ const OrdersPage = () => {
     void refreshSourceCounts();
   }, [refreshSourceCounts]);
 
-  // Refresh the aggregate badges only after this call-order request has
-  // succeeded. This ensures the just-created order is included in the API
-  // response rather than refreshing before persistence finishes.
-  useEffect(() => {
-    if (!shouldRefreshCountsAfterCallOrder.current || isCreatingOrder) return;
-
-    if (errors.create) {
-      shouldRefreshCountsAfterCallOrder.current = false;
-      return;
-    }
-
-    if (successMessage) {
-      shouldRefreshCountsAfterCallOrder.current = false;
-      setIsCallDialogOpen(false);
-      void refreshSourceCounts();
-    }
-  }, [errors.create, isCreatingOrder, refreshSourceCounts, successMessage]);
-
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -177,6 +162,31 @@ const OrdersPage = () => {
     }),
     [activeSource, currentPage, selectedStatus, searchValue],
   );
+
+  // Refresh the current list and aggregate badges only after the call order
+  // has been persisted, so the new order is not shown under a stale filter.
+  useEffect(() => {
+    if (!shouldRefreshCountsAfterCallOrder.current || isCreatingOrder) return;
+
+    if (errors.create) {
+      shouldRefreshCountsAfterCallOrder.current = false;
+      return;
+    }
+
+    if (successMessage) {
+      shouldRefreshCountsAfterCallOrder.current = false;
+      setIsCallDialogOpen(false);
+      getOrdersList(buildOrdersQuery());
+      void refreshSourceCounts();
+    }
+  }, [
+    buildOrdersQuery,
+    errors.create,
+    getOrdersList,
+    isCreatingOrder,
+    refreshSourceCounts,
+    successMessage,
+  ]);
 
   // Fetch orders when source, status, search, or page changes
   useEffect(() => {
@@ -417,17 +427,30 @@ const OrdersPage = () => {
     );
   };
 
-  const handleBulkDelete = () => {
-    // The selection checkboxes and this Delete button render on every tab
-    // (App/POS/Call/Staff), but this silently did nothing on any tab other
-    // than "call" — the backend's DELETE /orders/:id has no such
-    // restriction, so there was no reason selecting and deleting an order
-    // from, say, the App or POS tab should be a no-op.
-    selectedIds.forEach((id) => {
-      deleteOrderValue(id);
-    });
+  const handleBulkDelete = async () => {
+    const orderIds = [...selectedIds];
+    if (orderIds.length === 0) return;
+
     setSelectedIds([]);
     setIsBulkDeleteOpen(false);
+
+    const results = await Promise.allSettled(orderIds.map(deleteOrder));
+    const failedIds = orderIds.filter(
+      (_, index) => results[index].status === "rejected",
+    );
+    const deletedCount = orderIds.length - failedIds.length;
+
+    if (deletedCount > 0) {
+      getOrdersList(buildOrdersQuery());
+      await refreshSourceCounts();
+    }
+
+    setSelectedIds(failedIds);
+    if (failedIds.length > 0) {
+      showErrorToast(t("Failed to delete some orders"));
+    } else {
+      showSuccessToast(t("Orders deleted successfully"));
+    }
   };
 
   const handleCreateOrder = (order: Order) => {
@@ -449,13 +472,15 @@ const OrdersPage = () => {
     }));
 
     const createRequest: CreateOrderRequest = {
-      type: order.source === "call" ? "delivery" : order.source === "pos" ? "dine_in" : ((order.type as any) || "delivery"),
+      type: "delivery",
       source: "call",
+      customerId: order.customerId,
       customerName: order.customerName,
       customerPhone: order.customerPhone,
       address: order.address,
       zone: order.zone,
       deliveryFee: order.deliveryFee,
+      paymentMethod: order.paymentMethod,
       items: requestItems,
       // The discount code entered in the call-center wizard was never
       // forwarded here at all — the order was always created at its full,

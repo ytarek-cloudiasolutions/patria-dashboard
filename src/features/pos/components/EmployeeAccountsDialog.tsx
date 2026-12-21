@@ -30,6 +30,8 @@ const EmployeeAccountsDialog = ({
   const { t } = useTranslation();
   const [accounts, setAccounts] = useState<EmployeeAccount[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const today = new Date();
   const daysLeftInMonth =
     new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate() -
@@ -38,6 +40,7 @@ const EmployeeAccountsDialog = ({
   useEffect(() => {
     if (!open) return;
     setLoading(true);
+    setLoadError(false);
 
     // Single server-side aggregation (GET /pos/employee-accounts) — this
     // used to be N+1 requests done entirely client-side (1 for the staff
@@ -48,7 +51,10 @@ const EmployeeAccountsDialog = ({
     api
       .get("/pos/employee-accounts")
       .then((res) => {
-        const raw: any[] = res.data?.accounts ?? res.data?.data?.accounts ?? [];
+        const raw: unknown = res.data?.accounts;
+        if (!Array.isArray(raw)) {
+          throw new Error("Employee accounts response did not contain a list");
+        }
         const accountsList: EmployeeAccount[] = raw.map((a) => ({
           id: a.staffId,
           name: a.staffName || "Staff Member",
@@ -78,9 +84,12 @@ const EmployeeAccountsDialog = ({
         // Only staff who actually owe something belong on this screen.
         setAccounts(accountsList.filter((a) => a.total > 0));
       })
-      .catch(() => setAccounts([]))
+      .catch(() => {
+        setAccounts([]);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
-  }, [open, refreshKey]);
+  }, [open, refreshKey, retryKey]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -99,6 +108,19 @@ const EmployeeAccountsDialog = ({
             <p className="py-8 text-center text-[14px] text-[#8B8B8B]">
               {t("Loading staff accounts...")}
             </p>
+          ) : loadError ? (
+            <div className="py-8 text-center">
+              <p className="mb-3 text-[14px] text-[#C90000]">
+                {t("Failed to load employee accounts")}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRetryKey((key) => key + 1)}
+              >
+                {t("Retry")}
+              </Button>
+            </div>
           ) : accounts.length === 0 ? (
             <p className="py-8 text-center text-[14px] text-[#8B8B8B]">
               {t("No employee accounts found")}

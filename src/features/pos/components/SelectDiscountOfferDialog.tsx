@@ -3,10 +3,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/compo
 import { Button } from "@/shared/components/ui/button";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import cashierDiscountsApi from "@/features/offers/api/cashierDiscountsApi";
+import { formatEgp } from "../utils";
 
 export interface DiscountOfferItem {
   id: string;
   name: string;
+  discountType: "percentage" | "fixed";
   value: number;
   requiresApproval: boolean;
   requestedByName?: string;
@@ -19,55 +21,59 @@ interface SelectDiscountOfferDialogProps {
   onSelectOffer: (offer: DiscountOfferItem) => void;
 }
 
-const DEFAULT_OFFERS: DiscountOfferItem[] = [
-  {
-    id: "1",
-    name: "Bibliotheca Alexandrina",
-    value: 20,
-    requiresApproval: true,
-  },
-  {
-    id: "2",
-    name: "Cloudia Solutions",
-    value: 25,
-    requiresApproval: false,
-  },
-];
-
 const SelectDiscountOfferDialog = ({
   open,
   onOpenChange,
   onSelectOffer,
 }: SelectDiscountOfferDialogProps) => {
   const { t } = useTranslation();
-  const [offers, setOffers] = useState<DiscountOfferItem[]>(DEFAULT_OFFERS);
+  const [offers, setOffers] = useState<DiscountOfferItem[]>([]);
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     if (!open) return;
     setSelectedOfferId(null);
+    setOffers([]);
+    setLoadError(false);
+    setLoading(true);
 
-    const loadDiscounts = async () => {
-      try {
-        const data = await cashierDiscountsApi.getCashierDiscounts();
-        if (Array.isArray(data)) {
-          const activeOnly = data.filter((d) => d.isActive);
-          setOffers(
-            activeOnly.map((d) => ({
-              id: d._id || d.id || Date.now().toString(),
-              name: d.name,
-              value: d.value,
-              requiresApproval: Boolean(d.requiresApproval),
-            }))
-          );
+    let active = true;
+    cashierDiscountsApi
+      .getCashierDiscounts()
+      .then((data) => {
+        const activeOffers = data.filter((discount) => discount.isActive);
+        const mappedOffers = activeOffers.map((discount) => {
+          const id = discount._id || discount.id;
+          if (!id || !discount.name) {
+            throw new Error("Cashier discount response contained an invalid offer");
+          }
+          return {
+            id,
+            name: discount.name,
+            discountType: discount.discountType || "percentage",
+            value: discount.value,
+            requiresApproval: Boolean(discount.requiresApproval),
+          };
+        });
+        if (active) setOffers(mappedOffers);
+      })
+      .catch(() => {
+        if (active) {
+          setOffers([]);
+          setLoadError(true);
         }
-      } catch (err) {
-        console.warn("Failed to fetch active cashier discounts, using defaults", err);
-      }
-    };
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-    loadDiscounts();
-  }, [open]);
+    return () => {
+      active = false;
+    };
+  }, [open, retryKey]);
 
   const selectedOffer = offers.find((o) => o.id === selectedOfferId);
 
@@ -86,7 +92,28 @@ const SelectDiscountOfferDialog = ({
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
-          {offers.map((offer) => {
+          {loading ? (
+            <p className="py-8 text-center text-[14px] text-[#8B8B8B]">
+              {t("Loading...")}
+            </p>
+          ) : loadError ? (
+            <div className="py-8 text-center">
+              <p className="mb-3 text-[14px] text-[#C90000]">
+                {t("Failed to load discounts")}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRetryKey((key) => key + 1)}
+              >
+                {t("Retry")}
+              </Button>
+            </div>
+          ) : offers.length === 0 ? (
+            <p className="py-8 text-center text-[14px] text-[#8B8B8B]">
+              {t("No discounts available")}
+            </p>
+          ) : offers.map((offer) => {
             const isSelected = offer.id === selectedOfferId;
             return (
               <div
@@ -99,7 +126,11 @@ const SelectDiscountOfferDialog = ({
                 }`}
               >
                 <div className="flex items-center gap-2 text-[16px] text-black">
-                  <span className="font-semibold">{offer.value}%</span>
+                  <span className="font-semibold">
+                    {offer.discountType === "fixed"
+                      ? formatEgp(offer.value)
+                      : `${offer.value}%`}
+                  </span>
                   <span>-</span>
                   <span className="font-normal">{offer.name}</span>
                 </div>
@@ -130,7 +161,7 @@ const SelectDiscountOfferDialog = ({
             </Button>
             <Button
               type="button"
-              disabled={!selectedOfferId}
+              disabled={loading || loadError || !selectedOfferId}
               onClick={handleConfirmSelect}
               className="h-[56px] px-[30px] rounded-[5px] bg-[#8F6900] text-white font-semibold text-[16px] active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-50"
             >

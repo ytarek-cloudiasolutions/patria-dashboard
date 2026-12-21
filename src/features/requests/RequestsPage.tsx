@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import HeaderLayout from "@/layouts/HeaderLayout";
 import DatePicker from "@/shared/components/DatePicker";
 import DropdownSelect from "@/shared/components/DropdownSelect";
+import { Button } from "@/shared/components/ui/button";
 import { Label } from "@/shared/components/ui/label";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { cn } from "@/lib/utils";
@@ -23,8 +24,11 @@ const RequestsPage = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [requests, setRequests] = useState<ApprovalRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const fetchRequests = useCallback(async () => {
+    setIsLoading(true);
+    setFetchError(null);
     try {
       const data = await cashierDiscountsApi.getAllDiscountRequests();
       const mapped = data
@@ -34,10 +38,13 @@ const RequestsPage = () => {
       setRequests(mapped);
     } catch (err) {
       console.error("Failed to fetch discount approval requests:", err);
+      setFetchError(
+        err instanceof Error ? err.message : t("Failed to load approval requests"),
+      );
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchRequests();
@@ -178,6 +185,20 @@ const RequestsPage = () => {
         </div>
       </div>
 
+      {fetchError && (
+        <div
+          role="alert"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#C90000]/30 bg-[#C90000]/5 px-4 py-3 text-[14px] text-[#C90000]"
+        >
+          <span>
+            {t("Failed to load approval requests")}: {fetchError}
+          </span>
+          <Button variant="outline" onClick={fetchRequests} disabled={isLoading}>
+            {t("Retry")}
+          </Button>
+        </div>
+      )}
+
       {/* Table Card */}
       <div className="overflow-hidden rounded-[16px] border border-[#CACBD4] bg-white shadow-xs">
         <div className="overflow-x-auto">
@@ -187,7 +208,7 @@ const RequestsPage = () => {
                 <th className={cn(TH, "text-start ps-6")}>{t("ORDER ID")}</th>
                 <th className={cn(TH, "text-center")}>{t("REQUESTED BY")}</th>
                 <th className={cn(TH, "text-center")}>{t("DISCOUNT")}</th>
-                <th className={cn(TH, "text-center")}>{t("APPROVED BY")}</th>
+                <th className={cn(TH, "text-center")}>{t("RESPONDED BY")}</th>
                 <th className={cn(TH, "text-center")}>{t("STATUS")}</th>
                 <th className={cn(TH, "text-center pe-6")}>{t("DATE")}</th>
               </tr>
@@ -216,7 +237,7 @@ const RequestsPage = () => {
 
                     {/* Approved By */}
                     <td className={cn(TD, "text-center font-medium text-[#595959] tracking-[0.28px]")}>
-                      {req.approvedBy}
+                      {req.respondedBy}
                     </td>
 
                     {/* Status Badge */}
@@ -238,7 +259,11 @@ const RequestsPage = () => {
                     colSpan={6}
                     className="py-12 text-center text-[14px] font-medium text-[#8B8B8B]"
                   >
-                    {isLoading ? t("Loading...") : t("No approval requests found")}
+                    {isLoading
+                      ? t("Loading...")
+                      : fetchError
+                        ? t("Failed to load approval requests")
+                        : t("No approval requests found")}
                   </td>
                 </tr>
               )}

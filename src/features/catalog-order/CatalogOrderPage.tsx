@@ -78,17 +78,22 @@ const fetchCatalogProducts = async (
   } while (page <= totalPages);
 
   return rawProducts
-    .map((rawProduct) => {
+    .map((rawProduct): ProductOrderItem | null => {
       const raw = asRecord(rawProduct) ?? {};
       const product = mapProduct(raw);
       const rawCategory = asRecord(raw.category);
+      const rawCategoryId = asRecord(raw.categoryId);
       const categoryIdFromProduct =
-        String(
-          rawCategory?._id ??
-            rawCategory?.id ??
-            raw.categoryId ??
-            "",
-        ) ||
+        [
+          rawCategory?._id,
+          rawCategory?.id,
+          rawCategoryId?._id,
+          rawCategoryId?.id,
+          raw.categoryId,
+        ].find(
+          (value): value is string =>
+            typeof value === "string" && value.length > 0,
+        ) ??
         categories.find(
           (category) =>
             category.id === raw.category || category.name === product.category,
@@ -96,25 +101,30 @@ const fetchCatalogProducts = async (
       const category = categories.find(
         (item) => item.id === (categoryId ?? categoryIdFromProduct),
       );
+      const resolvedCategoryName =
+        categoryName || category?.name || product.category;
+      const productType = String(raw.productType ?? "").toLowerCase();
+
+      // The API's menu filter can include manufactured products marked
+      // isIngredient by legacy data; only exclude actual raw/service items.
+      if (
+        productType === "raw_material" ||
+        productType === "service" ||
+        isRawIngredientName(resolvedCategoryName)
+      ) {
+        return null;
+      }
 
       return {
         id: product.id,
         name: product.name,
         price: product.price,
         image: product.imageUrl,
-        category: categoryName || category?.name || product.category,
+        category: resolvedCategoryName,
         categoryId: categoryId ?? categoryIdFromProduct,
-        isIngredient: product.isIngredient,
-        isExtra: product.isExtra,
       };
     })
-    .filter(
-      (product) =>
-        !product.isIngredient &&
-        !product.isExtra &&
-        !isRawIngredientName(product.category),
-    )
-    .map(({ isIngredient: _isIngredient, isExtra: _isExtra, ...product }) => product);
+    .filter((product): product is ProductOrderItem => product !== null);
 };
 
 const isProductInCategory = (
@@ -170,6 +180,7 @@ const CatalogOrderPage = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [isFetchingAllProducts, setIsFetchingAllProducts] = useState(false);
   const [isFetchingCategoryProducts, setIsFetchingCategoryProducts] = useState(false);
+  const isCategoryOrderDirty = useRef(false);
   const isProductOrderDirty = useRef(false);
   const categoryProductsCache = useRef(new Map<string, ProductOrderItem[]>());
   const categoryMappings = useMemo(
@@ -301,6 +312,7 @@ const CatalogOrderPage = () => {
   const handleReorderCategories = (next: CategoryOrderItem[]) => {
     setCategories(next);
     setIsDirty(true);
+    isCategoryOrderDirty.current = true;
   };
 
   const handleReorderProducts = (next: ProductOrderItem[]) => {
@@ -313,12 +325,17 @@ const CatalogOrderPage = () => {
     if (!isDirty) return;
     setIsSaving(true);
     try {
-      await Promise.all([
-        reorderCategories(categories.map((c) => c.id)),
-        reorderProducts(products.map((p) => p.id)),
-      ]);
+      const reorderRequests: Promise<unknown>[] = [];
+      if (isCategoryOrderDirty.current) {
+        reorderRequests.push(reorderCategories(categories.map((c) => c.id)));
+      }
+      if (isProductOrderDirty.current) {
+        reorderRequests.push(reorderProducts(products.map((p) => p.id)));
+      }
+      await Promise.all(reorderRequests);
       showSuccessToast(t("Catalog order saved successfully"));
       setIsDirty(false);
+      isCategoryOrderDirty.current = false;
       isProductOrderDirty.current = false;
     } catch (err) {
       console.error("Failed to save catalog order:", err);

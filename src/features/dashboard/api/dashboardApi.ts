@@ -29,10 +29,22 @@ export interface TopProductEntry {
 
 export interface DashboardOverviewData {
   summary: DashboardSummary;
+  trends?: {
+    revenueChangePercent?: number;
+    ordersChangePercent?: number;
+  };
+  productCount?: number;
+  offerCount?: number;
+  staffCount?: number;
+  openShifts?: number;
+  pendingPOs?: number;
+  restockWarnings?: number;
+  pendingDineInOrders?: number;
   dailyRevenue: DailyRevenueEntry[];
   topProducts: TopProductEntry[];
   paymentBreakdown: Record<string, number>;
   typeBreakdown: Record<string, number>;
+  posRevenuePercent?: number;
 }
 
 export type GetDashboardOverviewResponse = DashboardOverviewData;

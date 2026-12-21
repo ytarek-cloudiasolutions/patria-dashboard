@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
 import { api } from "@/config/api";
+import { mapOrder } from "../utils/orderMappers";
 import {
   getRecipeItems,
   type RecipeItem,
@@ -242,17 +243,8 @@ const EditOrderDialog = ({
 
   const handleSave = async () => {
     setIsSaving(true);
-    const updatedOrder: Order = {
-      ...order,
-      status,
-      paymentMethod,
-      items,
-      subtotal,
-      total,
-    };
-
     try {
-      await api.put(`/orders/${order.id}`, {
+      const response = await api.put<{ order: unknown }>(`/orders/${order.id}`, {
         status: mapOrderStatusToBackend(status),
         paymentMethod,
         items: items.map((item) => ({
@@ -273,7 +265,7 @@ const EditOrderDialog = ({
           excludedIngredients: item.excludedIngredients,
         })),
       });
-      onSaved(updatedOrder);
+      onSaved(mapOrder(response.data.order));
       showSuccessToast(t("Order updated"));
       onOpenChange(false);
     } catch {

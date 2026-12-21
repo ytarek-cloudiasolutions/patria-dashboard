@@ -52,6 +52,7 @@ export interface Order {
   id: string;
   orderId?: string | null;
   isNew?: boolean;
+  customerId?: string;
   customerName: string;
   customerPhone: string;
   customerEmail?: string;
@@ -189,6 +190,7 @@ export interface CustomerAddress {
 
 /** A customer record matched by phone number during a call order. */
 export interface CustomerLookup {
+  id?: string;
   name: string;
   phone: string;
   lastAddress: string;

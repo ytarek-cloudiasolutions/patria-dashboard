@@ -9,10 +9,18 @@ export interface KitchenOrderItem {
   name: string;
   quantity: number;
   notes?: string;
-  status?: KitchenOrderStatus;
+  kitchenStatus?: string;
   /** Populated product ref — fallback display name for items saved before item.name was stored. */
   productId?: { name?: string } | string;
 }
+
+export type KitchenTableReference =
+  | string
+  | {
+      _id?: string;
+      number?: number;
+    }
+  | null;
 
 export interface KitchenOrder {
   _id: string;
@@ -22,7 +30,7 @@ export interface KitchenOrder {
   orderNumber?: string;
   status: KitchenOrderStatus;
   items: KitchenOrderItem[];
-  table?: string;
+  tableId?: KitchenTableReference;
   customer?: string | { name?: string; phone?: string; address?: string };
   type?: string;
   createdAt: string;

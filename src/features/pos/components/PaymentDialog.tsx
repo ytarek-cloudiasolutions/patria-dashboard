@@ -29,6 +29,12 @@ import SelectDiscountOfferDialog, {
 } from "./SelectDiscountOfferDialog";
 import DiscountApprovalRequestDialog from "./DiscountApprovalRequestDialog";
 import AwaitingManagerApprovalDialog from "./AwaitingManagerApprovalDialog";
+import { formatEgp } from "../utils";
+
+const formatOfferValue = (
+  value: number,
+  discountType: "percentage" | "fixed",
+) => (discountType === "fixed" ? formatEgp(value) : `${value}%`);
 
 type PaymentDialogProps = {
   open: boolean;
@@ -40,6 +46,7 @@ type PaymentDialogProps = {
   onDiscountApplied?: (discountInfo: {
     id?: string;
     name: string;
+    discountType?: "percentage" | "fixed";
     value: number;
     amount: number;
     serverTotal?: number;
@@ -50,6 +57,7 @@ type PaymentDialogProps = {
     discountInfo?: {
       id: string;
       name: string;
+      discountType?: "percentage" | "fixed";
       value: number;
       discountAmount: number;
     }
@@ -154,6 +162,10 @@ const PaymentDialog = ({
           const offerObj: DiscountOfferItem = {
             id: match.discountId || match.discount?._id || match.discount?.id || "",
             name: match.discountName || match.discount?.name || "Discount",
+            discountType:
+              match.discountType ||
+              match.discount?.discountType ||
+              "percentage",
             value: match.discountValue ?? match.discount?.value ?? 0,
             requiresApproval: true,
           };
@@ -170,6 +182,7 @@ const PaymentDialog = ({
                 onDiscountApplied?.({
                   id: offerObj.id,
                   name: offerObj.name,
+                  discountType: offerObj.discountType,
                   value: Number(o.discountValue) || offerObj.value || 0,
                   amount: Number(o.discountAmount || o.discount) || 0,
                   serverTotal: Number(o.total),
@@ -193,6 +206,7 @@ const PaymentDialog = ({
               const discObj = {
                 id: o.discountId || "",
                 name: o.discountReason?.replace(/^Cashier discount:\s*/i, "") || "Discount",
+                discountType: o.discountType === "fixed" ? "fixed" as const : "percentage" as const,
                 value: Number(o.discountValue) || 0,
                 amount: Number(o.discountAmount || o.discount) || 0,
                 serverTotal: Number(o.total),
@@ -201,6 +215,7 @@ const PaymentDialog = ({
               setAppliedDiscount({
                 id: discObj.id,
                 name: discObj.name,
+                discountType: discObj.discountType,
                 value: discObj.value,
                 requiresApproval: false,
               });
@@ -247,6 +262,10 @@ const PaymentDialog = ({
           const offerToApply = pendingApprovalOffer || {
             id: item?.discountId || item?.discount?._id || item?.discount?.id || "",
             name: item?.discountName || item?.discount?.name || "Discount",
+            discountType:
+              item?.discountType ||
+              item?.discount?.discountType ||
+              "percentage",
             value: item?.discountValue ?? item?.discount?.value ?? 0,
             requiresApproval: true,
           };
@@ -265,6 +284,7 @@ const PaymentDialog = ({
                   onDiscountApplied?.({
                     id: offerToApply.id,
                     name: offerToApply.name || o.discountReason?.replace(/^Cashier discount:\s*/i, "") || "Discount",
+                    discountType: offerToApply.discountType,
                     value: Number(o.discountValue) || offerToApply.value || 0,
                     amount: Number(o.discountAmount || o.discount) || 0,
                     serverTotal: Number(o.total),
@@ -393,8 +413,13 @@ const PaymentDialog = ({
         onDiscountApplied?.({
           id: offer.id,
           name: offer.name || orderData?.discountReason?.replace(/^Cashier discount:\s*/i, "") || "Discount",
+          discountType: offer.discountType,
           value: Number(orderData?.discountValue) || offer.value || 0,
-          amount: Number(orderData?.discountAmount || orderData?.discount) || ((orderGross * offer.value) / 100),
+          amount:
+            Number(orderData?.discountAmount || orderData?.discount) ||
+            (offer.discountType === "fixed"
+              ? Math.min(orderGross, offer.value)
+              : (orderGross * offer.value) / 100),
           serverTotal: Number(orderData?.total),
           serverGross: Number(orderData?.gross),
         });
@@ -421,6 +446,7 @@ const PaymentDialog = ({
             onDiscountApplied?.({
               id: offer.id,
               name: offer.name || o.discountReason?.replace(/^Cashier discount:\s*/i, "") || "Discount",
+              discountType: offer.discountType,
               value: Number(o.discountValue) || offer.value || 0,
               amount: Number(o.discountAmount || o.discount) || 0,
               serverTotal: Number(o.total),
@@ -436,6 +462,7 @@ const PaymentDialog = ({
                 onDiscountApplied?.({
                   id: offer.id,
                   name: offer.name || fetched.discountReason?.replace(/^Cashier discount:\s*/i, "") || "Discount",
+                  discountType: offer.discountType,
                   value: Number(fetched.discountValue) || offer.value || 0,
                   amount: Number(fetched.discountAmount || fetched.discount) || 0,
                   serverTotal: Number(fetched.total),
@@ -460,6 +487,7 @@ const PaymentDialog = ({
             onDiscountApplied?.({
               id: offer.id,
               name: offer.name || o.discountReason?.replace(/^Cashier discount:\s*/i, "") || "Discount",
+              discountType: offer.discountType,
               value: Number(o.discountValue) || offer.value || 0,
               amount: Number(o.discountAmount || o.discount) || 0,
               serverTotal: Number(o.total),
@@ -534,6 +562,7 @@ const PaymentDialog = ({
         ? {
           id: appliedDiscount.id,
           name: appliedDiscount.name,
+          discountType: appliedDiscount.discountType,
           value: serverDiscountOrder?.discountValue ?? appliedDiscount.value,
           discountAmount,
         }
@@ -576,7 +605,15 @@ const PaymentDialog = ({
                     <span className="font-normal">
                       {t("Discount ( ")}
                       <span className="font-bold">
-                        {serverDiscountOrder?.discountValue ?? appliedDiscount.value}%{" "}
+                        {formatOfferValue(
+                          Number(
+                            serverDiscountOrder?.discountValue ??
+                              appliedDiscount.value,
+                          ),
+                          serverDiscountOrder?.discountType === "fixed"
+                            ? "fixed"
+                            : appliedDiscount.discountType,
+                        )}{" "}
                       </span>
                       <span className="font-bold">
                         {appliedDiscount.name ||
@@ -593,7 +630,15 @@ const PaymentDialog = ({
                 <div className="h-[50px] w-full px-3 bg-[#F8F8F8] rounded-[12px] border border-[#8F6900] flex items-center justify-between">
                   <div className="flex items-center text-[16px] text-black">
                     <span className="font-semibold">
-                      {serverDiscountOrder?.discountValue ?? appliedDiscount.value}%
+                      {formatOfferValue(
+                        Number(
+                          serverDiscountOrder?.discountValue ??
+                            appliedDiscount.value,
+                        ),
+                        serverDiscountOrder?.discountType === "fixed"
+                          ? "fixed"
+                          : appliedDiscount.discountType,
+                      )}
                     </span>
                     <span className="font-normal">
                       &nbsp;-{" "}
@@ -632,7 +677,17 @@ const PaymentDialog = ({
                   </span>
                 </div>
                 <div className="text-[13px] text-[#333333]">
-                  <span className="font-bold">{existingRequest.discountValue ?? existingRequest.discount?.value ?? 0}% {t("Discount")}</span>
+                  <span className="font-bold">
+                    {formatOfferValue(
+                      existingRequest.discountValue ??
+                        existingRequest.discount?.value ??
+                        0,
+                      existingRequest.discountType ||
+                        existingRequest.discount?.discountType ||
+                        "percentage",
+                    )}{" "}
+                    {t("Discount")}
+                  </span>
                   {" — "}
                   <span className="font-medium">{existingRequest.discountName || existingRequest.discount?.name || "Discount"}</span>
                 </div>

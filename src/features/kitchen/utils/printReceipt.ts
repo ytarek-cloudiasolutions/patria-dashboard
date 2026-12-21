@@ -1,7 +1,10 @@
 import { generateKitchenReceiptHtml } from "@/features/orders/utils/kitchenReceipt";
 import { printHtmlInCurrentTab } from "@/shared/lib/printHtml";
 import type { KitchenOrder } from "../store/kitchenTypes";
-import { formatKitchenOrderId } from "./orderUtils";
+import {
+  formatKitchenOrderId,
+  getKitchenOrderTableLabel,
+} from "./orderUtils";
 
 function getCustomerName(order: KitchenOrder): string {
   if (!order.customer) return "Walk-in";
@@ -22,7 +25,7 @@ export function printKitchenOrderReceipt(order: KitchenOrder, stationName?: stri
   const isDelivery = isCall || rawType === "delivery" || (!isDineIn && !isTakeaway && !!rawAddr && rawAddr !== "In Store" && rawAddr !== "Takeaway");
 
   const tableOrAddressText = isDineIn
-    ? (order.table || (rawAddr && rawAddr !== "In Store" && rawAddr !== "Takeaway" ? rawAddr : ""))
+    ? (getKitchenOrderTableLabel(order) || (rawAddr && rawAddr !== "In Store" && rawAddr !== "Takeaway" ? rawAddr : ""))
     : isDelivery
       ? rawAddr
       : "";

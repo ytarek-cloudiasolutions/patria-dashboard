@@ -16,7 +16,9 @@ import type {
 } from "../store/tableTypes";
 
 export const getTables = async () => {
-  const response = await api.get<GetTablesResponse>(TABLE_ENDPOINTS.TABLES);
+  const response = await api.get<GetTablesResponse>(TABLE_ENDPOINTS.TABLES, {
+    headers: { "Cache-Control": "no-store" },
+  });
   return response.data;
 };
 
@@ -49,7 +51,10 @@ export const deleteTable = async (tableId: string) => {
 export const getReservations = async (date: string) => {
   const response = await api.get<GetReservationsResponse>(
     TABLE_ENDPOINTS.RESERVATIONS,
-    { params: { date } },
+    {
+      params: { date },
+      headers: { "Cache-Control": "no-store" },
+    },
   );
   return response.data;
 };

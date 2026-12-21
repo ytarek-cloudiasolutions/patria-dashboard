@@ -4,6 +4,7 @@ import { Button } from "@/shared/components/ui/button";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import type { DiscountOfferItem } from "./SelectDiscountOfferDialog";
 import approvalRequestAnimation from "@/assets/animations/approval-request.json";
+import { formatEgp } from "../utils";
 
 interface DiscountApprovalRequestDialogProps {
   open: boolean;
@@ -25,6 +26,10 @@ const DiscountApprovalRequestDialog = ({
   const { t } = useTranslation();
 
   if (!offer) return null;
+  const formattedDiscount =
+    offer.discountType === "fixed"
+      ? formatEgp(offer.value)
+      : `${offer.value}%`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -56,10 +61,10 @@ const DiscountApprovalRequestDialog = ({
             {t("Approval Request from")} {offer.requestedByRole || offer.requestedByName || t("Super Admin")}
           </h4>
           <p className="text-[14px] font-semibold text-black tracking-[0.28px]">
-            {offer.value}% {t("Discount")} — {offer.name}
+            {formattedDiscount} {t("Discount")} — {offer.name}
           </p>
           <p className="text-[14px] font-medium text-[#595959] tracking-[0.28px]">
-            {offer.value}% {t("Discount Request")} ({offer.name}) — {t("Cashier")} {offer.requestedByName || offer.requestedByRole || t("Super Admin")}
+            {formattedDiscount} {t("Discount Request")} ({offer.name}) — {t("Cashier")} {offer.requestedByName || offer.requestedByRole || t("Super Admin")}
           </p>
         </div>
 

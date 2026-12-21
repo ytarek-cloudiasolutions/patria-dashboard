@@ -30,118 +30,168 @@ const PendingOrdersDialog = ({
   const [search, setSearch] = useState("");
   const [orders, setOrders] = useState<PendingOrder[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
-  const fetchOrders = useCallback(() => {
+  const fetchOrders = useCallback(async () => {
     setLoading(true);
-    api
-      .get("/orders", {
-        // `status: "pending"` is the order's workflow stage, not its
-        // payment — an order paid before `payOrder` started advancing
-        // status to "completed" is stuck at status "pending" forever with
-        // paymentStatus "paid", and without this filter it kept showing up
-        // here as a reopenable tab, loading a fully-paid order back into
-        // the cart and failing with "Order is already paid" at checkout.
-        params: { source: "pos", status: "pending", paymentStatus: "pending", type: "dine_in", limit: 50 },
-      })
-      .then((res) => {
-        const raw: any[] = res.data?.data ?? res.data?.orders ?? [];
-        const mapped: PendingOrder[] = raw.map((o) => {
-          const items = (o.items || []).map((item: any) => {
-            const extras = (item.selectedExtras || []).map((e: any) => ({
-              id: e._id || e.id || String(Math.random()),
-              name: e.name || "",
-              price: Number(e.price) || 0,
-              selected: true,
-            }));
-            // item.price is the stored per-unit price, which already has
-            // every selected extra folded in (see PosPage.formatOrderItems)
-            // — the rest of the cart (computeTotals, lineUnitPrice,
-            // formatOrderItems itself) all assume CartItem.unitPrice is the
-            // BASE price only and add `extras` back on top separately.
-            // Loading it in verbatim double-counted every extra: once
-            // inside this already-inclusive unitPrice, and again from the
-            // carried-over `extras` array — visible on receipts as a
-            // "Subtotal" that silently already contains the "Extras" line
-            // added right under it.
-            const extrasPerUnit = extras.reduce((s: number, e: any) => s + e.price, 0);
-            const rawUnitPrice = item.price || item.productId?.price || 0;
-            return {
-              productId: item.productId?._id || item.product?._id || String(item.productId || ""),
-              name: item.productId?.name || item.product?.name || item.name || "Unknown",
-              qty: item.quantity || 1,
-              unitPrice: Math.max(0, rawUnitPrice - extrasPerUnit),
-              instructions: extractCleanItemNotes(
-                item.notes || item.instructions,
-                (item.selectedVariants || []).map((v: any) => ({
-                  group: v.group || v.groupName || "",
-                  option: v.option || v.optionName || "",
-                })),
-              ),
-              extras,
-              variants: (item.selectedVariants || []).map((v: any) => ({
-                name: v.group || v.groupName || "",
-                option: v.option || v.optionName || "",
-                price: Number(v.priceAdjustment || v.price || 0),
-              })),
-            };
-          });
+    setLoadError(false);
+    try {
+      const limit = 50;
+      const rawOrders: any[] = [];
+      let totalPages = 1;
+      for (let page = 1; page <= totalPages; page += 1) {
+        const res = await api.get("/orders", {
+          // `status: "pending"` is the order's workflow stage, not its
+          // payment. Kitchen processing can advance that status while the
+          // order is still unpaid, so paymentStatus is the pending criterion.
+          params: {
+            source: "pos",
+            paymentStatus: "pending",
+            type: "dine_in",
+            page,
+            limit,
+          },
+        });
+        const raw: unknown = res.data?.data ?? res.data?.orders;
+        if (!Array.isArray(raw)) {
+          throw new Error("Pending orders response did not contain a list");
+        }
+        rawOrders.push(...raw);
+        const reportedPages = Number(res.data?.pagination?.pages ?? 1);
+        if (page === 1 && Number.isFinite(reportedPages) && reportedPages > 0) {
+          totalPages = reportedPages;
+        }
+      }
 
-          const subtotal = items.reduce((sum: number, it: any) => sum + it.unitPrice * it.qty, 0);
-          const extrasTotal = items.reduce(
-            (sum: number, it: any) =>
-              sum +
-              it.extras.reduce(
-                (eSum: number, e: any) => eSum + (e.selected ? e.price : 0),
-                0,
-              ) * it.qty,
+      const mapped: PendingOrder[] = rawOrders.map((o) => {
+        const items = (o.items || []).map((item: any) => {
+          const extras = (item.selectedExtras || []).map((e: any) => ({
+            id: e._id || e.id || String(Math.random()),
+            name: e.name || "",
+            price: Number(e.price) || 0,
+            selected: true,
+          }));
+          // item.price is the stored per-unit price, which already has
+          // every selected extra folded in (see PosPage.formatOrderItems)
+          // — the rest of the cart (computeTotals, lineUnitPrice,
+          // formatOrderItems itself) all assume CartItem.unitPrice is the
+          // BASE price only and add `extras` back on top separately.
+          // Loading it in verbatim double-counted every extra: once
+          // inside this already-inclusive unitPrice, and again from the
+          // carried-over `extras` array — visible on receipts as a
+          // "Subtotal" that silently already contains the "Extras" line
+          // added right under it.
+          const extrasPerUnit = extras.reduce(
+            (sum: number, extra: any) => sum + extra.price,
             0,
           );
-          const discountAmt = Number(o.discountAmount || o.discount || 0);
-          const discountVal = Number(o.discountValue || 0);
-          const serverTotal = Number(o.total);
-
-          const preTax = subtotal + extrasTotal;
-          const tax = preTax * 0.14;
-          const gross = preTax + tax;
-          const fallbackTotal = Math.max(0, gross - discountAmt);
-
-          // Server order.total is the authoritative total when present
-          const finalTotal =
-            Number.isFinite(serverTotal) && serverTotal > 0
-              ? serverTotal
-              : fallbackTotal;
-
+          const rawUnitPrice = item.price || item.productId?.price || 0;
           return {
-            id: o._id,
-            table: o.address || o.customer?.address || (o.tableNumber ? `Table ${o.tableNumber}` : "?"),
-            itemCount: o.items?.length ?? 0,
-            time: o.createdAt
-              ? new Date(o.createdAt).toLocaleTimeString("en-US", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  second: "2-digit",
-                })
-              : "--",
-            total: finalTotal,
-            discount: discountAmt,
-            discountAmount: discountAmt,
-            discountValue: discountVal,
-            discountReason: o.discountReason || (discountVal > 0 ? `${discountVal}%` : undefined),
-            gross: Number(o.gross) || gross,
-            subtotal: Number(o.subtotal) || subtotal,
-            tax: Number(o.tax) || tax,
-            guestCount: o.guestCount ?? o.customerCount ?? o.numberOfCustomers,
-            customerCount: o.customerCount ?? o.guestCount,
-            customerName: o.customerName || o.customer?.name,
-            customerPhone: o.customerPhone || o.customer?.phone,
-            notes: o.notes || o.note,
-            items,
+            productId:
+              item.productId?._id ||
+              item.product?._id ||
+              String(item.productId || ""),
+            name:
+              item.productId?.name ||
+              item.product?.name ||
+              item.name ||
+              "Unknown",
+            qty: item.quantity || 1,
+            unitPrice: Math.max(0, rawUnitPrice - extrasPerUnit),
+            instructions: extractCleanItemNotes(
+              item.notes || item.instructions,
+              (item.selectedVariants || []).map((v: any) => ({
+                group: v.group || v.groupName || "",
+                option: v.option || v.optionName || "",
+              })),
+            ),
+            extras,
+            variants: (item.selectedVariants || []).map((v: any) => ({
+              name: v.group || v.groupName || "",
+              option: v.option || v.optionName || "",
+              price: Number(v.priceAdjustment || v.price || 0),
+            })),
+            excludedIngredients: Array.isArray(item.excludedIngredients)
+              ? item.excludedIngredients
+              : [],
           };
         });
-        setOrders(mapped);
-      })
-      .catch(() => setOrders([]))
-      .finally(() => setLoading(false));
+
+        const subtotal = items.reduce(
+          (sum: number, item: any) => sum + item.unitPrice * item.qty,
+          0,
+        );
+        const extrasTotal = items.reduce(
+          (sum: number, item: any) =>
+            sum +
+            item.extras.reduce(
+              (extraSum: number, extra: any) =>
+                extraSum + (extra.selected ? extra.price : 0),
+              0,
+            ) *
+              item.qty,
+          0,
+        );
+        const discountAmt = Number(o.discountAmount || o.discount || 0);
+        const discountVal = Number(o.discountValue || 0);
+        const serverTotal = Number(o.total);
+
+        const preTax = subtotal + extrasTotal;
+        const tax = preTax * 0.14;
+        const gross = preTax + tax;
+        const fallbackTotal = Math.max(0, gross - discountAmt);
+
+        // Server order.total is the authoritative total when present
+        const finalTotal =
+          Number.isFinite(serverTotal) && serverTotal > 0
+            ? serverTotal
+            : fallbackTotal;
+
+        return {
+          id: o._id,
+          table:
+            o.address ||
+            o.customer?.address ||
+            (o.tableNumber ? `Table ${o.tableNumber}` : "?"),
+          itemCount: o.items?.length ?? 0,
+          time: o.createdAt
+            ? new Date(o.createdAt).toLocaleTimeString("en-US", {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              })
+            : "--",
+          total: finalTotal,
+          discount: discountAmt,
+          discountAmount: discountAmt,
+          discountValue: discountVal,
+          discountReason:
+            o.discountReason || (discountVal > 0 ? `${discountVal}%` : undefined),
+          gross: Number(o.gross) || gross,
+          subtotal: Number(o.subtotal) || subtotal,
+          tax: Number(o.tax) || tax,
+          guestCount: o.guestCount ?? o.customerCount ?? o.numberOfCustomers,
+          customerCount: o.customerCount ?? o.guestCount,
+          customerName: o.customerName || o.customer?.name,
+          customerPhone: o.customerPhone || o.customer?.phone,
+          customerId:
+            (typeof o.customerId === "object"
+              ? o.customerId?._id || o.customerId?.id
+              : o.customerId) ||
+            o.customer?._id ||
+            o.customer?.id ||
+            undefined,
+          notes: o.notes || o.note,
+          items,
+        };
+      });
+      setOrders(mapped);
+    } catch {
+      setOrders([]);
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -217,6 +267,15 @@ const PendingOrdersDialog = ({
               <p className="py-8 text-center text-[14px] text-[#8B8B8B]">
                 {t("Loading...")}
               </p>
+            ) : loadError ? (
+              <div className="py-8 text-center">
+                <p className="mb-3 text-[14px] text-[#C90000]">
+                  {t("Failed to load pending orders")}
+                </p>
+                <Button type="button" variant="outline" onClick={fetchOrders}>
+                  {t("Retry")}
+                </Button>
+              </div>
             ) : filtered.length === 0 ? (
               <p className="py-8 text-center text-[14px] text-[#8B8B8B]">
                 {t("No pending orders found")}

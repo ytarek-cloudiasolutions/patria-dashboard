@@ -315,6 +315,8 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   Kitchens: "المطابخ",
   "Manage kitchen stations and oversee live operations":
     "إدارة محطات المطبخ ومتابعة العمليات المباشرة",
+  "Kitchen status updates are temporarily paused because the API updates every item on an order, including items assigned to other stations.":
+    "تم إيقاف تحديث حالة المطبخ مؤقتًا لأن واجهة البرمجة تحدّث جميع عناصر الطلب، بما فيها العناصر المخصّصة لمحطات أخرى.",
   Active: "نشط",
   Busy: "مشغول",
   "Active Orders": "الطلبات النشطة",
@@ -1377,12 +1379,16 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Remaining amount": "المبلغ المتبقي",
   "Failed to load staff": "تعذر تحميل الموظفين",
   "Failed to load employee account balances": "تعذر تحميل أرصدة حسابات الموظفين",
+  "No staff available": "لا يوجد موظفون متاحون",
   "Staff Name": "اسم الموظف",
   "Select Position": "اختر المنصب",
   "Confirm Order": "تأكيد الطلب",
 
   // POS — employee accounts
   "Employee accounts": "حسابات الموظفين",
+  "Failed to load employee accounts": "تعذر تحميل حسابات الموظفين",
+  "Failed to load discounts": "تعذر تحميل الخصومات",
+  "No discounts available": "لا توجد خصومات متاحة",
   "days left": "يوم متبقٍ",
   Remaining: "المتبقي",
   "pay book": "سجل الدفع",
@@ -1398,6 +1404,8 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Pending orders": "الطلبات المعلقة",
   "Search table...": "ابحث عن طاولة...",
   "No pending orders found": "لا توجد طلبات معلقة",
+  "Failed to load pending orders": "تعذر تحميل الطلبات المعلقة",
+  "Customer search failed. Please try again.": "تعذر البحث عن العميل. يرجى المحاولة مرة أخرى",
   "New Order": "طلب جديد",
 
   // Products module
@@ -1968,10 +1976,13 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   // Approval Requests
   "Approval Requests": "طلبات الموافقة",
   "Discount and manager-approval requests sent from POS": "طلبات الخصم وموافقة المدير المرسلة من نظام نقاط البيع",
+  "Failed to load approval requests": "تعذر تحميل طلبات الموافقة",
+  Retry: "إعادة المحاولة",
   "ORDER ID": "رقم الطلب",
   "COMPANY": "الشركة",
   "DISCOUNT": "الخصم",
   "APPROVED BY": "تمت الموافقة بواسطة",
+  "RESPONDED BY": "تم الرد بواسطة",
   "No approval requests found": "لا توجد طلبات موافقة",
   "Bibliotheca Alexandrina": "مكتبة الإسكندرية",
   "CloudiaSolutions": "كلاوديا سوليوشنز",

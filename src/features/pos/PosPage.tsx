@@ -48,7 +48,7 @@ import {
   type PaymentMethod,
   extractCleanItemNotes,
 } from "./types";
-import { computeTotals, formatTime } from "./utils";
+import { computeTotals, formatEgp, formatTime } from "./utils";
 import OpenShiftDialog from "./components/OpenShiftDialog";
 import CloseShiftDialog from "./components/CloseShiftDialog";
 import { useProducts } from "@/features/products/hooks/useProducts";
@@ -59,6 +59,10 @@ import { useShifts } from "@/features/shifts/hooks/useShifts";
 import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { api } from "@/config/api";
+import {
+  getOrders,
+  updateOrderItems,
+} from "@/features/orders/api/ordersApi";
 import {
   getRecipeItems,
   type RecipeItem,
@@ -97,6 +101,7 @@ const PosPage = () => {
   const [customerCount, setCustomerCount] = useState(0);
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerId, setCustomerId] = useState("");
   const [hasSearchedCustomer, setHasSearchedCustomer] = useState(false);
   const [notes, setNotes] = useState("");
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -118,7 +123,12 @@ const PosPage = () => {
   const isShiftActive = Boolean(currentShift && currentShift.status === "open");
 
   useEffect(() => {
-    getProducts({ limit: 100, context: "pos" });
+    getProducts({
+      limit: 100,
+      context: "pos",
+      productKind: "menu",
+      fetchAllPages: true,
+    });
     getCategories();
     getTables();
     getCurrentShift();
@@ -128,7 +138,6 @@ const PosPage = () => {
     const trimmedNotes = notes.trim();
     apiOpenShift({
       openingBalance: openingCash,
-      openingCash: openingCash,
       ...(trimmedNotes ? { notes: trimmedNotes } : {}),
     });
     setIsOpenShiftDialogOpen(false);
@@ -143,7 +152,6 @@ const PosPage = () => {
     apiCloseShift({
       shiftId,
       closingBalance: closingCash,
-      closingCash: closingCash,
       ...(trimmedNotes ? { notes: trimmedNotes } : {}),
     });
     setIsCloseShiftDialogOpen(false);
@@ -201,6 +209,7 @@ const PosPage = () => {
   const [appliedDiscountInfo, setAppliedDiscountInfo] = useState<{
     id?: string;
     name: string;
+    discountType?: "percentage" | "fixed";
     value: number;
     amount: number;
     serverTotal?: number;
@@ -227,6 +236,10 @@ const PosPage = () => {
         pendingDiscountRequest.discountName ||
         pendingDiscountRequest.discount?.name ||
         "Discount",
+      discountType:
+        pendingDiscountRequest.discountType ||
+        pendingDiscountRequest.discount?.discountType ||
+        "percentage",
       value:
         pendingDiscountRequest.discountValue ??
         pendingDiscountRequest.discount?.value ??
@@ -307,7 +320,12 @@ const PosPage = () => {
     if (productsDebounceRef.current) clearTimeout(productsDebounceRef.current);
     setProductsRequestPending(true);
     productsDebounceRef.current = setTimeout(() => {
-      const params: Record<string, any> = { limit: 100, context: "pos" };
+      const params: Record<string, any> = {
+        limit: 100,
+        context: "pos",
+        productKind: "menu",
+        fetchAllPages: true,
+      };
       if (search.trim()) {
         params.search = search.trim();
       }
@@ -584,18 +602,30 @@ const PosPage = () => {
     };
   }, [debouncedFetchProducts]);
 
-  // Map backend products → PosProduct (excluding raw ingredients)
+  // Map backend products → PosProduct (excluding non-sellable catalog entries)
   const posProducts: PosProduct[] = useMemo(() => {
+    const inactiveCategoryNames = new Set(
+      categories
+        .filter((category) => category.active === false)
+        .map((category) => (category.name || "").toLowerCase().trim()),
+    );
+
     return products
       .filter((p) => {
-        const isIngr =
-          p.isIngredient ||
-          (p as any).category?.isIngredient ||
-          (p.category || "").toLowerCase().trim() === "raw ingredients" ||
-          (p.category || "").toLowerCase().trim() === "raw ingredient" ||
-          (p.category || "").toLowerCase().trim() === "ingredients" ||
-          (p.category || "").trim() === "المكونات الخام";
-        return !isIngr;
+        const productType = String(p.productType || "").toLowerCase();
+        const categoryName = (p.category || "").toLowerCase().trim();
+        const isNonSellableType =
+          productType === "raw_material" || productType === "service";
+        const isRawIngredientsCategory =
+          categoryName === "raw ingredients" ||
+          categoryName === "raw ingredient" ||
+          categoryName === "ingredients" ||
+          categoryName === "المكونات الخام";
+        return (
+          !isNonSellableType &&
+          !isRawIngredientsCategory &&
+          !inactiveCategoryNames.has(categoryName)
+        );
       })
       .map((p) => ({
         id: p.id,
@@ -621,7 +651,7 @@ const PosPage = () => {
               : undefined,
         soldOut: !p.isInfiniteStock && (p.quantity ?? 0) <= 0,
       }));
-  }, [products]);
+  }, [categories, products]);
 
   // Map backend categories → PosCategory (excluding raw ingredients categories, prepend "All")
   const posCategories: PosCategory[] = useMemo(() => {
@@ -632,7 +662,7 @@ const PosPage = () => {
         (c.name || "").toLowerCase().trim() === "raw ingredient" ||
         (c.name || "").toLowerCase().trim() === "ingredients" ||
         (c.name || "").trim() === "المكونات الخام";
-      return !isIngr;
+      return !isIngr && c.active !== false;
     });
 
     const cats: PosCategory[] = [
@@ -940,11 +970,14 @@ const PosPage = () => {
 
     if (match && match.status !== "available" && (cartItems.length === 0 || loadedOrderId)) {
       try {
-        const { api } = await import("@/config/api");
-        const res = await api.get("/orders", {
-          params: { source: "pos", status: "pending", type: "dine_in", limit: 50 },
+        const res = await getOrders({
+          source: "pos",
+          paymentStatus: "pending",
+          type: "dine_in",
+          tableNumber: match.number,
+          limit: 50,
         });
-        const raw: any[] = res.data?.data ?? res.data?.orders ?? [];
+        const raw: any[] = res.data ?? res.orders ?? [];
         const tableNum = match.number;
         const targetOrder = raw.find((o) => {
           const oTable = o.address || o.customer?.address || "";
@@ -975,35 +1008,70 @@ const PosPage = () => {
           if (targetOrder.customerPhone || targetOrder.customer?.phone) {
             setCustomerPhone(targetOrder.customerPhone || targetOrder.customer?.phone);
           }
+          const targetCustomerId =
+            typeof targetOrder.customerId === "object"
+              ? targetOrder.customerId?._id || targetOrder.customerId?.id
+              : targetOrder.customerId;
+          setCustomerId(
+            String(
+              targetCustomerId ||
+                targetOrder.customer?._id ||
+                targetOrder.customer?.id ||
+                "",
+            ),
+          );
           if (targetOrder.notes || targetOrder.note) {
             setNotes(targetOrder.notes || targetOrder.note);
           }
           if (targetOrder.items && targetOrder.items.length > 0) {
-            const loadedItems: CartItem[] = targetOrder.items.map((item: any): CartItem => ({
-              lineId: nextLineId(),
-              productId: item.productId?._id || item.product?._id || String(item.productId || ""),
-              name: item.productId?.name || item.product?.name || item.name || "Unknown",
-              qty: item.quantity || 1,
-              unitPrice: item.price || item.productId?.price || 0,
-              extras: (item.selectedExtras || []).map((e: any) => ({
-                id: e._id || e.id || String(Math.random()),
-                name: e.name || "",
-                price: Number(e.price) || 0,
-                selected: true,
-              })),
-              instructions: extractCleanItemNotes(
-                item.notes,
-                (item.selectedVariants || []).map((v: any) => ({
-                  group: v.group || v.groupName || "",
-                  option: v.option || v.optionName || "",
-                })),
-              ),
-              variants: (item.selectedVariants || []).map((v: any) => ({
-                name: v.group || v.groupName || "",
-                option: v.option || v.optionName || "",
-                price: Number(v.priceAdjustment || v.price || 0),
-              })),
-            }));
+            const loadedItems: CartItem[] = targetOrder.items.map(
+              (item: any): CartItem => {
+                const extras = (item.selectedExtras || []).map((e: any) => ({
+                  id: e._id || e.id || String(Math.random()),
+                  name: e.name || "",
+                  price: Number(e.price) || 0,
+                  selected: true,
+                }));
+                const rawUnitPrice = Number(
+                  item.price ?? item.productId?.price ?? item.product?.price ?? 0,
+                );
+                const extrasPerUnit = extras.reduce(
+                  (sum: number, extra: CartExtra) => sum + extra.price,
+                  0,
+                );
+                const selectedVariants = item.selectedVariants || [];
+                return {
+                  lineId: nextLineId(),
+                  productId:
+                    item.productId?._id ||
+                    item.product?._id ||
+                    String(item.productId || ""),
+                  name:
+                    item.productId?.name ||
+                    item.product?.name ||
+                    item.name ||
+                    "Unknown",
+                  qty: item.quantity || 1,
+                  unitPrice: Math.max(0, rawUnitPrice - extrasPerUnit),
+                  extras,
+                  instructions: extractCleanItemNotes(
+                    item.notes,
+                    selectedVariants.map((v: any) => ({
+                      group: v.group || v.groupName || "",
+                      option: v.option || v.optionName || "",
+                    })),
+                  ),
+                  variants: selectedVariants.map((v: any) => ({
+                    name: v.group || v.groupName || "",
+                    option: v.option || v.optionName || "",
+                    price: Number(v.priceAdjustment || v.price || 0),
+                  })),
+                  excludedIngredients: Array.isArray(item.excludedIngredients)
+                    ? item.excludedIngredients
+                    : [],
+                };
+              },
+            );
             setCartItems(loadedItems);
             setSentLineIds(new Set(loadedItems.map((item: CartItem) => item.lineId)));
           } else {
@@ -1015,7 +1083,13 @@ const PosPage = () => {
             setAppliedDiscountInfo({
               name:
                 targetOrder.discountReason?.replace(/^Cashier discount:\s*/i, "").trim() ||
-                (targetOrder.discountValue ? `${targetOrder.discountValue}%` : "Discount"),
+                (targetOrder.discountValue
+                  ? targetOrder.discountType === "fixed"
+                    ? formatEgp(Number(targetOrder.discountValue))
+                    : `${targetOrder.discountValue}%`
+                  : "Discount"),
+              discountType:
+                targetOrder.discountType === "fixed" ? "fixed" : "percentage",
               value: Number(targetOrder.discountValue) || 0,
               amount: discAmt,
               serverTotal: Number(targetOrder.total),
@@ -1029,6 +1103,7 @@ const PosPage = () => {
         }
       } catch (err) {
         console.error("Failed to auto-load pending order for table:", err);
+        showErrorToast(t("Failed to load order"));
       }
     } else if (match && match.status === "available" && loadedOrderId) {
       setLoadedOrderId(null);
@@ -1044,6 +1119,8 @@ const PosPage = () => {
     setNotes("");
     setCustomer("");
     setCustomerPhone("");
+    setCustomerId("");
+    setHasSearchedCustomer(false);
     setSelectedTable("");
     setCustomerCount(0);
     setSentToKitchen(false);
@@ -1061,10 +1138,7 @@ const PosPage = () => {
       const newItems = cartItems.filter((item) => !sentLineIds.has(item.lineId));
       if (newItems.length > 0) {
         try {
-          const { api } = await import("@/config/api");
-          await api.patch(`/orders/${loadedOrderId}/items`, {
-            items: formatOrderItems(newItems),
-          });
+          await updateOrderItems(loadedOrderId, formatOrderItems(cartItems));
           showSuccessToast("Sent to kitchen");
         } catch {
           showErrorToast("Failed to send items to kitchen");
@@ -1080,6 +1154,7 @@ const PosPage = () => {
           type: orderType === "dine-in" ? "dine_in" : "takeaway",
           source: "pos",
           tableId: resolvedTableId,
+          customerId: customerId || undefined,
           customerName: customer || "Walk-in Customer",
           customerPhone: customerPhone || undefined,
           address: orderType === "dine-in" ? resolvedTable : undefined,
@@ -1195,6 +1270,7 @@ const PosPage = () => {
         type: orderType === "dine-in" ? "dine_in" : "takeaway",
         source: "pos",
         tableId: resolvedTableId,
+        customerId: customerId || undefined,
         customerName: customer || "Walk-in Customer",
         customerPhone: customerPhone || undefined,
         address: orderType === "dine-in" ? resolvedTable : undefined,
@@ -1228,7 +1304,12 @@ const PosPage = () => {
   const finishWithReceipt = (
     method: string = "cash",
     finalTotal: number = totals.total,
-    discountInfo?: { name: string; value: number; discountAmount: number } | null,
+    discountInfo?: {
+      name: string;
+      discountType?: "percentage" | "fixed";
+      value: number;
+      discountAmount: number;
+    } | null,
     mode: "order" | "payment" = "payment",
     receiptPricing?: PosReceiptPricing,
     receiptRecipient?: { label: string; name: string },
@@ -1256,11 +1337,16 @@ const PosPage = () => {
         discountInfo?.discountAmount ??
         totals.discount ??
         0,
-      discountName: discountInfo?.name ?? (appliedDiscountInfo?.name ? `${appliedDiscountInfo.value}% ${appliedDiscountInfo.name}` : undefined),
+      discountName: discountInfo?.name
+        ? `${discountInfo.discountType === "fixed" ? formatEgp(discountInfo.value) : `${discountInfo.value}%`} ${discountInfo.name}`
+        : appliedDiscountInfo?.name
+          ? `${appliedDiscountInfo.discountType === "fixed" ? formatEgp(appliedDiscountInfo.value) : `${appliedDiscountInfo.value}%`} ${appliedDiscountInfo.name}`
+          : undefined,
     });
     if (discountInfo) {
       setAppliedDiscountInfo({
         name: discountInfo.name,
+        discountType: discountInfo.discountType || "percentage",
         value: discountInfo.value,
         amount: discountInfo.discountAmount,
       });
@@ -1273,6 +1359,7 @@ const PosPage = () => {
     discountInfo?: {
       id: string;
       name: string;
+      discountType?: "percentage" | "fixed";
       value: number;
       discountAmount: number;
     }
@@ -1299,7 +1386,12 @@ const PosPage = () => {
       fallbackResp?: any,
     ): {
       total: number;
-      discountInfo?: { name: string; value: number; discountAmount: number };
+      discountInfo?: {
+        name: string;
+        value: number;
+        discountAmount: number;
+        discountType?: "percentage" | "fixed";
+      };
       receiptPricing: PosReceiptPricing;
     } => {
       const unwrapOrder = (response: any) =>
@@ -1360,6 +1452,12 @@ const PosPage = () => {
                 discountInfo?.value ??
                 0,
               discountAmount: serverDiscountAmt,
+              discountType:
+                o?.discountType === "fixed"
+                  ? "fixed"
+                  : o?.discountType === "percentage"
+                    ? "percentage"
+                    : discountInfo?.discountType || "percentage",
             }
           : discountInfo,
       };
@@ -1402,6 +1500,7 @@ const PosPage = () => {
         type: orderType === "dine-in" ? "dine_in" : "takeaway",
         source: "pos",
         tableId: resolvedTableId,
+        customerId: customerId || undefined,
         customerName: customer || "Walk-in Customer",
         customerPhone: customerPhone || undefined,
         address: orderType === "dine-in" ? resolvedTable : undefined,
@@ -1464,6 +1563,7 @@ const PosPage = () => {
         type: orderType === "dine-in" ? "dine_in" : "takeaway",
         source: "pos",
         tableId: resolvedTableId,
+        customerId: customerId || undefined,
         customerName: customer || "Walk-in Customer",
         customerPhone: customerPhone || undefined,
         address: orderType === "dine-in" ? resolvedTable : undefined,
@@ -1532,6 +1632,7 @@ const PosPage = () => {
           finalTotal,
           {
             name: `${t("Employee Discount")} (${data.staffName})`,
+            discountType: data.discountType,
             value: data.discountValue,
             discountAmount,
           },
@@ -1674,6 +1775,7 @@ const PosPage = () => {
     if (order.customerPhone) {
       setCustomerPhone(order.customerPhone);
     }
+    setCustomerId(order.customerId || "");
     if (order.notes) {
       setNotes(order.notes);
     }
@@ -1691,6 +1793,7 @@ const PosPage = () => {
         })),
         instructions: item.instructions || "",
         variants: item.variants,
+        excludedIngredients: item.excludedIngredients || [],
       }));
       setCartItems(loadedItems);
       // These items already exist on the backend order — only items added after this count as "new"
@@ -1704,7 +1807,13 @@ const PosPage = () => {
       setAppliedDiscountInfo({
         name:
           order.discountReason?.replace(/^Cashier discount:\s*/i, "").trim() ||
-          (order.discountValue ? `${order.discountValue}%` : "Discount"),
+          (order.discountValue
+            ? order.discountType === "fixed"
+              ? formatEgp(Number(order.discountValue))
+              : `${order.discountValue}%`
+            : "Discount"),
+        discountType:
+          order.discountType === "fixed" ? "fixed" : "percentage",
         value: Number(order.discountValue) || 0,
         amount: discAmt,
         serverTotal: Number(order.total),
@@ -1751,6 +1860,15 @@ const PosPage = () => {
       const orderTypeVal: OrderType =
         (o.type || "").toLowerCase() === "takeaway" ? "takeaway" : "dine-in";
       setOrderType(orderTypeVal);
+      const requestCustomerId =
+        typeof o.customerId === "object"
+          ? o.customerId?._id || o.customerId?.id
+          : o.customerId;
+      setCustomerId(
+        String(
+          requestCustomerId || o.customer?._id || o.customer?.id || "",
+        ),
+      );
 
       const tableVal =
         o.address ||
@@ -1790,43 +1908,56 @@ const PosPage = () => {
 
       const rawItems = o.items || [];
       if (rawItems.length > 0) {
-        const loadedItems = rawItems.map((item: any) => ({
-          lineId: nextLineId(),
-          productId:
-            item.productId?._id ||
-            item.product?._id ||
-            String(item.productId || item.product || ""),
-          name:
-            item.productId?.name ||
-            item.product?.name ||
-            item.name ||
-            "Item",
-          unitPrice:
-            item.price ||
-            item.unitPrice ||
-            item.productId?.price ||
-            item.product?.price ||
-            0,
-          qty: item.quantity || item.qty || 1,
-          extras: (item.selectedExtras || []).map((e: any) => ({
+        const loadedItems = rawItems.map((item: any) => {
+          const extras = (item.selectedExtras || []).map((e: any) => ({
             id: e._id || e.id || String(Math.random()),
             name: e.name || "",
             price: Number(e.price) || 0,
             selected: true,
-          })),
-          instructions: extractCleanItemNotes(
-            item.notes,
-            (item.selectedVariants || []).map((v: any) => ({
-              group: v.group || v.groupName || "",
+          }));
+          const rawUnitPrice = Number(
+            item.price ??
+              item.unitPrice ??
+              item.productId?.price ??
+              item.product?.price ??
+              0,
+          );
+          const extrasPerUnit = extras.reduce(
+            (sum: number, extra: CartExtra) => sum + extra.price,
+            0,
+          );
+          const selectedVariants = item.selectedVariants || [];
+          return {
+            lineId: nextLineId(),
+            productId:
+              item.productId?._id ||
+              item.product?._id ||
+              String(item.productId || item.product || ""),
+            name:
+              item.productId?.name ||
+              item.product?.name ||
+              item.name ||
+              "Item",
+            unitPrice: Math.max(0, rawUnitPrice - extrasPerUnit),
+            qty: item.quantity || item.qty || 1,
+            extras,
+            instructions: extractCleanItemNotes(
+              item.notes,
+              selectedVariants.map((v: any) => ({
+                group: v.group || v.groupName || "",
+                option: v.option || v.optionName || "",
+              })),
+            ),
+            variants: selectedVariants.map((v: any) => ({
+              name: v.group || v.groupName || "",
               option: v.option || v.optionName || "",
+              price: Number(v.priceAdjustment || v.price || 0),
             })),
-          ),
-          variants: (item.selectedVariants || []).map((v: any) => ({
-            name: v.group || v.groupName || "",
-            option: v.option || v.optionName || "",
-            price: Number(v.priceAdjustment || v.price || 0),
-          })),
-        }));
+            excludedIngredients: Array.isArray(item.excludedIngredients)
+              ? item.excludedIngredients
+              : [],
+          };
+        });
         setCartItems(loadedItems);
         setSentLineIds(new Set(loadedItems.map((item: any) => item.lineId)));
       } else {
@@ -1887,6 +2018,7 @@ const PosPage = () => {
             orderType={orderType}
             selectedTable={resolvedTable}
             customer={customer}
+            customerId={customerId}
             items={cartItems}
             totals={totals}
             notes={notes}
@@ -1897,8 +2029,14 @@ const PosPage = () => {
             discountInfo={appliedDiscountInfo}
             onCustomerChange={setCustomer}
             onCustomerPhoneChange={setCustomerPhone}
-            onCustomerFound={() => handleOrderTypeChange("takeaway")}
-            onCustomerSelectionChange={setHasSearchedCustomer}
+            onCustomerFound={(found) => {
+              setCustomerId(found.id);
+              handleOrderTypeChange("takeaway");
+            }}
+            onCustomerSelectionChange={(isSelected) => {
+              setHasSearchedCustomer(isSelected);
+              if (!isSelected) setCustomerId("");
+            }}
             onNotesChange={setNotes}
             onRemoveItem={removeItem}
             onUpdateQty={updateQty}
@@ -1996,7 +2134,12 @@ const PosPage = () => {
         extras={orderConfirmedData?.extras ?? totals.extras}
         tax={orderConfirmedData?.tax ?? totals.tax}
         discount={orderConfirmedData?.discount ?? totals.discount}
-        discountName={orderConfirmedData?.discountName ?? (appliedDiscountInfo?.name ? `${appliedDiscountInfo.value}% ${appliedDiscountInfo.name}` : undefined)}
+        discountName={
+          orderConfirmedData?.discountName ??
+          (appliedDiscountInfo?.name
+            ? `${appliedDiscountInfo.discountType === "fixed" ? formatEgp(appliedDiscountInfo.value) : `${appliedDiscountInfo.value}%`} ${appliedDiscountInfo.name}`
+            : undefined)
+        }
         onNewOrder={completeOrder}
       />
 
