@@ -17,12 +17,14 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Separator } from "@/shared/components/ui/separator";
 import DefaultButton from "@/shared/components/DefaultButton";
-import { api } from "@/config/api";
 import SearchInputField from "@/shared/components/SearchInputField";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { formatEgp } from "../utils";
-import { DEFAULT_PRODUCT_IMAGE } from "../utils/productMappers";
 import type { Category, Product } from "../types";
+import { getAllProducts } from "../api/productsApi";
+import { mapProducts } from "../utils/productMappers";
+import { showErrorToast } from "@/shared/utils/toast";
+import { getProductErrorMessage } from "../utils/productHelpers";
 
 interface CategoryProductsDialogProps {
   open: boolean;
@@ -52,33 +54,15 @@ const CategoryProductsDialog = ({
     const fetchProducts = async () => {
       setIsLoading(true);
       try {
-        const res = await api.get("/products", {
-          params: {
-            category: category.id,
-            search: searchQuery.trim() || undefined,
-            limit: 100, // retrieve all/most products for simple modal listing
-          },
+        const response = await getAllProducts({
+          category: category.id,
+          search: searchQuery.trim() || undefined,
+          limit: 100,
         });
-
-        const rawProducts = res.data?.products || res.data?.data || [];
-        const mapped: Product[] = rawProducts.map((p: any) => ({
-          id: p._id || p.id,
-          name: p.name,
-          description: p.description || "",
-          category: p.category?.name || p.category || "",
-          imageUrl: p.images?.[0] || p.imageUrl || DEFAULT_PRODUCT_IMAGE,
-          price: p.price || 0,
-          discount: p.discount,
-          available: p.isActive !== undefined ? p.isActive : true,
-          // Category-scoped responses expose current stock as `inventory`
-          // (and some endpoints return `totalInventory`) rather than
-          // `stockQty`. Preserve a real zero, but only fall back to zero when
-          // none of the inventory fields are available.
-          quantity: Number(p.inventory ?? p.totalInventory ?? p.stockQty ?? 0),
-        }));
-        setProducts(mapped);
-      } catch (err) {
-        console.error("Failed to load products for category:", err);
+        setProducts(mapProducts(response.products));
+      } catch (error: unknown) {
+        setProducts([]);
+        showErrorToast(getProductErrorMessage(error));
       } finally {
         setIsLoading(false);
       }

@@ -36,7 +36,7 @@ const ComboCard = ({
     [products],
   );
   const itemCount = combo.items.reduce(
-    (count, item) => count + item.quantity,
+    (count, item) => count + (item.quantity ?? 1),
     0,
   );
   const previewProducts = getComboPreviewProducts(combo.items, productsById);

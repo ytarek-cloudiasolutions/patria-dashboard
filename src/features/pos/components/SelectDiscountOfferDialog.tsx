@@ -46,12 +46,11 @@ const SelectDiscountOfferDialog = ({
       .then((data) => {
         const activeOffers = data.filter((discount) => discount.isActive);
         const mappedOffers = activeOffers.map((discount) => {
-          const id = discount._id || discount.id;
-          if (!id || !discount.name) {
+          if (!discount._id || !discount.name) {
             throw new Error("Cashier discount response contained an invalid offer");
           }
           return {
-            id,
+            id: discount._id,
             name: discount.name,
             discountType: discount.discountType || "percentage",
             value: discount.value,

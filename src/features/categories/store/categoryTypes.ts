@@ -22,6 +22,16 @@ export interface GetCategoryResponseItem {
 
 export type GetCategoriesResponse = GetCategoryResponseItem[];
 
+export interface CategoryMutationItem {
+  _id: string;
+  name: string;
+  nameAr?: string;
+  image?: string | null;
+  isActive: boolean;
+  kitchenType?: KitchenType;
+  productsCount?: number;
+}
+
 export interface CreateCategoryRequest {
   name: string;
   nameAr?: string;
@@ -37,15 +47,11 @@ export interface UpdateCategoryRequest {
 }
 
 export interface CreateCategoryResponse {
-  category: {
-    _id: string;
-    name: string;
-    isActive: boolean;
-    order: number;
-    isIngredient: boolean;
-    createdAt: string;
-    updatedAt: string;
-    __v: number;
+  statusCode?: number;
+  success?: boolean;
+  message?: string;
+  data: {
+    category: CategoryMutationItem;
   };
 }
 
@@ -55,12 +61,11 @@ export interface ToggleCategoryStatusRequest {
 }
 
 export interface ToggleCategoryStatusResponse {
-  category: {
-    _id: string;
-    name: string;
-    isActive: boolean;
-    order: number;
-    updatedAt: string;
+  statusCode?: number;
+  success?: boolean;
+  message?: string;
+  data: {
+    category: CategoryMutationItem;
   };
 }
 

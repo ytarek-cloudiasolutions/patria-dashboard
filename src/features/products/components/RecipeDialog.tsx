@@ -47,7 +47,11 @@ const RecipeDialog = ({
 
   useEffect(() => {
     if (!open) return;
-    getProducts({ limit: 200 });
+    getProducts({
+      limit: 100,
+      productKind: "ingredient",
+      fetchAllPages: true,
+    });
     setIsLoading(true);
     getRecipe(productId)
       .then((recipeRes: any) => {

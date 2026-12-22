@@ -11,7 +11,9 @@ import TabItem from "@/shared/components/TabItem";
 import { cn } from "@/lib/utils";
 import { DISCOUNT_TYPE_OPTIONS } from "../data";
 import { useTranslation } from "@/shared/i18n/useTranslation";
-import { getProducts } from "@/features/products/api/productsApi";
+import { getAllProducts } from "@/features/products/api/productsApi";
+import { mapProducts } from "@/features/products/utils/productMappers";
+import { showErrorToast } from "@/shared/utils/toast";
 import type { DiscountType, Offer, OfferDialogTab, OfferFormData, OfferType } from "../types";
 
 interface SimpleProduct {
@@ -91,8 +93,6 @@ interface CreateOfferDialogProps {
   editingOffer?: Offer;
   initialTab?: OfferDialogTab;
 }
-
-const EXCLUDED_CATEGORIES = ["raw ingredients", "ingredients"];
 
 const CreateOfferDialog = ({
   isOpen,
@@ -240,27 +240,24 @@ const CreateOfferDialog = ({
   // Offer tab: fetch products via API using search query
   useEffect(() => {
     if (!isOpen) return;
+    let cancelled = false;
     setIsLoadingProducts(true);
-    const params: { limit: number; search?: string } = { limit: 200 };
-    if (debouncedProductSearch.trim() && !isCategoryOnlyOfferType) {
-      params.search = debouncedProductSearch.trim();
-    }
-    getProducts(params)
+    getAllProducts({
+      limit: 100,
+      productKind: "menu",
+      search:
+        debouncedProductSearch.trim() && !isCategoryOnlyOfferType
+          ? debouncedProductSearch.trim()
+          : undefined,
+    })
       .then((res) => {
-        const items = (res.products || [])
-          .filter(
-            (p) =>
-              !(p as any).isIngredient &&
-              !EXCLUDED_CATEGORIES.includes(
-                (p.category ?? "").toLowerCase(),
-              ),
-          )
-          .map((p) => ({
-            id: p._id ?? p.id,
-            name: p.name ?? "",
-            category: p.category ?? "Other",
-            price: typeof p.price === "number" ? p.price : undefined,
-          }));
+        if (cancelled) return;
+        const items = mapProducts(res.products).map((product) => ({
+          id: product.id,
+          name: product.name,
+          category: product.category || "Other",
+          price: typeof product.price === "number" ? product.price : undefined,
+        }));
         setCatalog(items);
         if (!debouncedProductSearch.trim()) {
           setCollapsedCategories(new Set(items.map((p) => p.category)));
@@ -268,39 +265,53 @@ const CreateOfferDialog = ({
           setCollapsedCategories(new Set());
         }
       })
-      .catch(() => setCatalog([]))
-      .finally(() => setIsLoadingProducts(false));
-  }, [isOpen, debouncedProductSearch, isCategoryOnlyOfferType]);
+      .catch(() => {
+        if (!cancelled) {
+          setCatalog([]);
+          showErrorToast(t("Failed to load products"));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingProducts(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, debouncedProductSearch, isCategoryOnlyOfferType, t]);
 
   // Banner tab: fetch products via API using search filter (server-side, not frontend)
   useEffect(() => {
     if (!isOpen || activeTab !== "banner") return;
+    let cancelled = false;
     setIsLoadingBannerProducts(true);
-    const params: { limit: number; search?: string } = { limit: 50 };
-    if (debouncedBannerSearch.trim()) {
-      params.search = debouncedBannerSearch.trim();
-    }
-    getProducts(params)
+    getAllProducts({
+      limit: 100,
+      productKind: "menu",
+      search: debouncedBannerSearch.trim() || undefined,
+    })
       .then((res) => {
-        const items = (res.products || [])
-          .filter(
-            (p) =>
-              !(p as any).isIngredient &&
-              !EXCLUDED_CATEGORIES.includes(
-                (p.category ?? "").toLowerCase(),
-              ),
-          )
-          .map((p) => ({
-            id: p._id ?? p.id,
-            name: p.name ?? "",
-            category: p.category ?? "Other",
-            price: typeof p.price === "number" ? p.price : undefined,
-          }));
+        if (cancelled) return;
+        const items = mapProducts(res.products).map((product) => ({
+          id: product.id,
+          name: product.name,
+          category: product.category || "Other",
+          price: typeof product.price === "number" ? product.price : undefined,
+        }));
         setBannerProducts(items);
       })
-      .catch(() => setBannerProducts([]))
-      .finally(() => setIsLoadingBannerProducts(false));
-  }, [isOpen, activeTab, debouncedBannerSearch]);
+      .catch(() => {
+        if (!cancelled) {
+          setBannerProducts([]);
+          showErrorToast(t("Failed to load products"));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingBannerProducts(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeTab, debouncedBannerSearch, t]);
 
   const groupedCatalog = useMemo(() => {
     const groups: Record<string, SimpleProduct[]> = {};

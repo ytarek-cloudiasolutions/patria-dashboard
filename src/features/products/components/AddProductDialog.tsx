@@ -22,7 +22,6 @@ import DefaultButton from "@/shared/components/DefaultButton";
 import DropdownSelect from "@/shared/components/DropdownSelect";
 import InputField from "@/shared/components/InputField";
 import { useTranslation } from "@/shared/i18n/useTranslation";
-import { api } from "@/config/api";
 import { showErrorToast } from "@/shared/utils/toast";
 import { PRODUCT_CATEGORIES } from "../data";
 import type {
@@ -37,6 +36,8 @@ import type {
 import UploadDropzone from "./UploadDropzone";
 import OptionRecipeEditor from "./OptionRecipeEditor";
 import { getRecipe } from "../api/recipeApi";
+import { getProducts } from "../api/productsApi";
+import { getProductErrorMessage } from "../utils/productHelpers";
 import { formatUnit } from "../utils";
 
 const FORM_ID = "add-product-form";
@@ -137,37 +138,14 @@ const AddProductDialog = ({
     const timer = setTimeout(async () => {
       setIsSearchingRecipes(true);
       try {
-        const rawIngredientCategory = categories.find((c) => {
-          const name = c.name.toLowerCase().trim();
-          return name === "raw ingredients" || name === "raw ingredient" || name === "ingredients" || name === "المكونات الخام";
+        const response = await getProducts({
+          search: recipeSearch.trim(),
+          productKind: "ingredient",
+          limit: 20,
         });
-        const categoryId = rawIngredientCategory
-          ? rawIngredientCategory.id
-          : "6a3927888bbe5f4d11bde590";
-
-        const response = await api.get("/products", {
-          params: {
-            search: recipeSearch.trim(),
-            category: categoryId,
-            limit: 20,
-          },
-        });
-        const fetchedData =
-          response.data?.products || response.data?.data || response.data || [];
-        setRecipeSearchResults(
-          Array.isArray(fetchedData)
-            ? fetchedData.filter((product: any) => {
-                const productType = String(product.productType || "").toLowerCase();
-                const category = typeof product.category === "string"
-                  ? product.category
-                  : product.category?.name || "";
-                const normalizedCategory = category.toLowerCase().trim();
-                return product.isIngredient || productType === "raw_material" || productType === "service" || normalizedCategory === "raw ingredients" || normalizedCategory === "raw ingredient" || normalizedCategory === "ingredients" || normalizedCategory === "المكونات الخام";
-              })
-            : [],
-        );
+        setRecipeSearchResults(response.products || []);
       } catch (err) {
-        console.error("Failed to search recipe products:", err);
+        showErrorToast(getProductErrorMessage(err));
       } finally {
         setIsSearchingRecipes(false);
       }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { Offer } from "../types";
 import { Switch } from "@/shared/components/ui/switch";
 import {
@@ -30,15 +30,10 @@ const OfferCard = ({
   onBroadcast,
 }: OfferCardProps) => {
   const { t } = useTranslation();
-  const [isActive, setIsActive] = useState(offer.offerStatus);
+  const isActive = offer.offerStatus;
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
-  useEffect(() => {
-    setIsActive(offer.offerStatus);
-  }, [offer.offerStatus]);
-
   const handleStatusChange = (newStatus: boolean) => {
-    setIsActive(newStatus);
     onStatusChange?.(offer.id, newStatus);
   };
 

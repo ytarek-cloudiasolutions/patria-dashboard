@@ -1,8 +1,7 @@
 import { api } from "@/config/api";
 
 export interface CashierDiscountItem {
-  _id?: string;
-  id?: string;
+  _id: string;
   name: string;
   discountType?: "percentage" | "fixed";
   value: number;
@@ -18,6 +17,7 @@ export interface GetCashierDiscountsResponse {
 
 export interface CreateCashierDiscountRequest {
   name: string;
+  discountType?: "percentage" | "fixed";
   value: number;
   requiresApproval: boolean;
 }
@@ -46,10 +46,7 @@ export interface ApplyDiscountResponseData {
   };
 }
 
-export interface ApplyCashierDiscountResponse {
-  data: ApplyDiscountResponseData;
-  message?: string;
-}
+export type ApplyCashierDiscountResponse = ApplyDiscountResponseData;
 
 export interface DiscountApprovalRequestItem {
   _id?: string;
@@ -79,14 +76,7 @@ export interface DiscountApprovalRequestItem {
     name?: string;
     email?: string;
   };
-  orderId?:
-    | {
-        _id?: string;
-        id?: string;
-        orderId?: string;
-        total?: number;
-      }
-    | string;
+  orderId?: { _id?: string; id?: string; orderId?: string; total?: number } | string;
   createdAt?: string;
   respondedAt?: string | null;
   updatedAt?: string;
@@ -97,12 +87,30 @@ export interface GetDiscountRequestsResponse {
 }
 
 const extractDiscountRequests = (
-  data: GetDiscountRequestsResponse | DiscountApprovalRequestItem[],
+  data: GetDiscountRequestsResponse,
 ): DiscountApprovalRequestItem[] => {
-  if (Array.isArray(data)) return data;
   if (Array.isArray(data?.requests)) return data.requests;
   throw new Error("Discount requests response did not contain a requests array");
 };
+
+interface DiscountResponse {
+  discount: CashierDiscountItem;
+}
+
+interface DiscountOrderResponse {
+  orderId?: string;
+  discountValue?: number;
+  discountAmount?: number;
+  discount?: number;
+  total?: number;
+  gross?: number;
+  discountReason?: string;
+}
+
+interface DiscountRequestMutationResponse {
+  request: DiscountApprovalRequestItem;
+  order?: DiscountOrderResponse;
+}
 
 export const cashierDiscountsApi = {
   getCashierDiscounts: async (): Promise<CashierDiscountItem[]> => {
@@ -116,28 +124,33 @@ export const cashierDiscountsApi = {
   createCashierDiscount: async (
     data: CreateCashierDiscountRequest
   ): Promise<CashierDiscountItem> => {
-    const response = await api.post<{ discount?: CashierDiscountItem } | CashierDiscountItem>(
+    const response = await api.post<DiscountResponse>(
       "/cashier-discounts",
       data
     );
-    const result = (response.data as any)?.discount || response.data;
-    return result;
+    if (!response.data?.discount) {
+      throw new Error("Cashier discount create response did not contain a discount");
+    }
+    return response.data.discount;
   },
 
   updateCashierDiscount: async (
     id: string,
     data: UpdateCashierDiscountRequest
   ): Promise<CashierDiscountItem> => {
-    const response = await api.patch<{ discount?: CashierDiscountItem } | CashierDiscountItem>(
+    const response = await api.patch<DiscountResponse>(
       `/cashier-discounts/${id}`,
       data
     );
-    const result = (response.data as any)?.discount || response.data;
-    return result;
+    if (!response.data?.discount) {
+      throw new Error("Cashier discount update response did not contain a discount");
+    }
+    return response.data.discount;
   },
 
-  deleteCashierDiscount: async (id: string): Promise<void> => {
-    await api.delete(`/cashier-discounts/${id}`);
+  deleteCashierDiscount: async (id: string): Promise<{ message: string }> => {
+    const response = await api.delete<{ message: string }>(`/cashier-discounts/${id}`);
+    return response.data;
   },
 
   /**
@@ -147,7 +160,7 @@ export const cashierDiscountsApi = {
   getDiscountRequests: async (
     status: "pending" | "approved" | "rejected" = "pending"
   ): Promise<DiscountApprovalRequestItem[]> => {
-    const response = await api.get<GetDiscountRequestsResponse | DiscountApprovalRequestItem[]>(
+    const response = await api.get<GetDiscountRequestsResponse>(
       "/cashier-discounts/requests",
       { params: { status } }
     );
@@ -181,7 +194,7 @@ export const cashierDiscountsApi = {
       `/cashier-discounts/${presetId}/apply`,
       { orderId }
     );
-    return response.data?.data || (response.data as any);
+    return response.data;
   },
 
   /**
@@ -206,15 +219,19 @@ export const cashierDiscountsApi = {
       "/cashier-discounts/order-request",
       data
     );
-    return response.data?.data || (response.data as any);
+    return response.data;
   },
 
   /**
    * POST /cashier-discounts/requests/{id}/approve
    * Approves a pending discount request (Requires ADMIN, MANAGER, or SUPER_ADMIN).
    */
-  approveDiscountRequest: async (requestId: string): Promise<any> => {
-    const response = await api.post(`/cashier-discounts/requests/${requestId}/approve`);
+  approveDiscountRequest: async (
+    requestId: string,
+  ): Promise<DiscountRequestMutationResponse> => {
+    const response = await api.post<DiscountRequestMutationResponse>(
+      `/cashier-discounts/requests/${requestId}/approve`,
+    );
     return response.data;
   },
 
@@ -225,10 +242,11 @@ export const cashierDiscountsApi = {
   rejectDiscountRequest: async (
     requestId: string,
     reason: string = "Discount not authorized for this order"
-  ): Promise<any> => {
-    const response = await api.post(`/cashier-discounts/requests/${requestId}/reject`, {
-      reason,
-    });
+  ): Promise<DiscountRequestMutationResponse> => {
+    const response = await api.post<DiscountRequestMutationResponse>(
+      `/cashier-discounts/requests/${requestId}/reject`,
+      { reason },
+    );
     return response.data;
   },
 
@@ -236,8 +254,12 @@ export const cashierDiscountsApi = {
    * POST /cashier-discounts/requests/{id}/cancel
    * Cancels a pending discount request (withdrawn by the requester or manager).
    */
-  cancelDiscountRequest: async (requestId: string): Promise<any> => {
-    const response = await api.post(`/cashier-discounts/requests/${requestId}/cancel`);
+  cancelDiscountRequest: async (
+    requestId: string,
+  ): Promise<DiscountRequestMutationResponse> => {
+    const response = await api.post<DiscountRequestMutationResponse>(
+      `/cashier-discounts/requests/${requestId}/cancel`,
+    );
     return response.data;
   },
 
@@ -246,7 +268,7 @@ export const cashierDiscountsApi = {
    * List the current cashier's own discount requests still needing attention (pending, or resolved-but-unseen).
    */
   getMyDiscountRequests: async (): Promise<DiscountApprovalRequestItem[]> => {
-    const response = await api.get<GetDiscountRequestsResponse | DiscountApprovalRequestItem[]>(
+    const response = await api.get<GetDiscountRequestsResponse>(
       "/cashier-discounts/requests/mine"
     );
     return extractDiscountRequests(response.data);
@@ -256,8 +278,12 @@ export const cashierDiscountsApi = {
    * POST /cashier-discounts/requests/{id}/acknowledge
    * Acknowledges a resolved discount request so it no longer appears in the cashier's pending panel.
    */
-  acknowledgeDiscountRequest: async (requestId: string): Promise<any> => {
-    const response = await api.post(`/cashier-discounts/requests/${requestId}/acknowledge`);
+  acknowledgeDiscountRequest: async (
+    requestId: string,
+  ): Promise<DiscountRequestMutationResponse> => {
+    const response = await api.post<DiscountRequestMutationResponse>(
+      `/cashier-discounts/requests/${requestId}/acknowledge`,
+    );
     return response.data;
   },
 };

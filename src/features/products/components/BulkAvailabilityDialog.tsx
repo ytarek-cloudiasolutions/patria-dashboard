@@ -2,13 +2,15 @@ import { ChevronDown, Eye, Loader2, Search, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/shared/components/ui/dialog";
 import { Checkbox } from "@/shared/components/ui/checkbox";
+import { useTranslation } from "@/shared/i18n/useTranslation";
+import { showErrorToast } from "@/shared/utils/toast";
 import type { Category, Product } from "../types";
-import { getProducts } from "../api/productsApi";
+import { getAllProducts } from "../api/productsApi";
 import { mapProducts } from "../utils/productMappers";
+import { getProductErrorMessage } from "../utils/productHelpers";
 
 const isRecipeAvailabilityItem = (product: Product) => {
-  const productType = (product.productType || "").toLowerCase();
-  return productType === "raw_material" || productType === "service";
+  return product.isIngredient === true;
 };
 
 interface BulkAvailabilityDialogProps {
@@ -34,6 +36,7 @@ const BulkAvailabilityDialog = ({
   onSelectedIdsChange,
   onSave,
 }: BulkAvailabilityDialogProps) => {
+  const { t } = useTranslation();
   const isCategories = mode === "categories";
   const [showInApp, setShowInApp] = useState(true);
   const [showInPos, setShowInPos] = useState(true);
@@ -91,26 +94,29 @@ const BulkAvailabilityDialog = ({
       setIsSearching(true);
       try {
         if (mode === "recipes") {
-          const [rawIngredients, services] = await Promise.all([
-            getProducts({ search: productSearch.trim(), productType: "raw_material", limit: 100 }),
-            getProducts({ search: productSearch.trim(), productType: "service", limit: 100 }),
-          ]);
-          const fetchedItems = [...mapProducts(rawIngredients.products || []), ...mapProducts(services.products || [])];
-          setPickerProducts(
-            fetchedItems.filter(isRecipeAvailabilityItem).filter(
-              (product, index, list) => list.findIndex((item) => item.id === product.id) === index,
-            ),
-          );
+          const response = await getAllProducts({
+            search: productSearch.trim(),
+            productKind: "ingredient",
+            limit: 100,
+          });
+          setPickerProducts(mapProducts(response.products));
         } else {
-          const response = await getProducts({ search: productSearch.trim(), limit: 100 });
+          const response = await getAllProducts({
+            search: productSearch.trim(),
+            productKind: "menu",
+            limit: 100,
+          });
           setPickerProducts(mapProducts(response.products || []));
         }
+      } catch (error: unknown) {
+        setPickerProducts([]);
+        showErrorToast(getProductErrorMessage(error) || t("Failed to load products"));
       } finally {
         setIsSearching(false);
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [isPickerOpen, mode, productSearch]);
+  }, [isPickerOpen, mode, productSearch, t]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

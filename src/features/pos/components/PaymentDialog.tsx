@@ -440,7 +440,7 @@ const PaymentDialog = ({
       if (targetOrderId) {
         if (requestId) {
           const appRes = await cashierDiscountsApi.approveDiscountRequest(requestId);
-          const o = appRes?.order || appRes?.data?.order || appRes?.data;
+          const o = appRes.order;
           if (o && (Number(o.discountAmount) > 0 || Number(o.discount) > 0 || Number(o.total) > 0)) {
             setServerDiscountOrder(o);
             onDiscountApplied?.({

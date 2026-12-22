@@ -1414,6 +1414,7 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Ready-made (sold directly)": "جاهز (يُباع مباشرةً)",
   "Manufactured (from components – automatically deducted)": "مصنّع (من مكونات – يُخصم تلقائياً)",
   "Manufactured via work order": "مصنّع بأمر تشغيل",
+  "Failed to load products": "فشل تحميل المنتجات",
   "Raw materials": "مواد خام",
   "Raw material": "مادة خام",
   "Service": "خدمة",
@@ -1788,6 +1789,8 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Failed to update status": "فشل تحديث الحالة",
   "Cashier discount deleted successfully": "تم حذف خصم الكاشير بنجاح",
   "Failed to delete cashier discount": "فشل حذف خصم الكاشير",
+  "Failed to load cashier discounts": "فشل تحميل خصومات الكاشير",
+  "WhatsApp messages sent": "رسائل واتساب مرسلة",
   discount: "خصم",
 
   // POS Discount Approval Dialogs
@@ -1838,6 +1841,7 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Description (AR)": "الوصف (بالعربية)",
   "Product Name (EN) is required": "اسم المنتج (بالإنجليزية) مطلوب",
   "Product Name (AR) is required": "اسم المنتج (بالعربية) مطلوب",
+  "Raw Ingredients category not found": "لم يتم العثور على فئة المكونات الخام",
   "Select Unit": "اختر الوحدة",
   "Category Name (EN)": "اسم الفئة (بالإنجليزية)",
   "Category Name (AR)": "اسم الفئة (بالعربية)",

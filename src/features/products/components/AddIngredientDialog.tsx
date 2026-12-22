@@ -20,9 +20,10 @@ import OptionRecipeEditor from "./OptionRecipeEditor";
 import DropdownSelect from "@/shared/components/DropdownSelect";
 import { Switch } from "@/shared/components/ui/switch";
 import { getRecipe } from "../api/recipeApi";
-import { getProducts } from "../api/productsApi";
+import { getAllProducts } from "../api/productsApi";
 import { showErrorToast } from "@/shared/utils/toast";
 import { mapProduct } from "../utils/productMappers";
+import { getProductErrorMessage } from "../utils/productHelpers";
 import type { OptionRecipeItem } from "../types";
 import { cn } from "@/lib/utils";
 
@@ -75,22 +76,19 @@ const AddIngredientDialog = ({
     Partial<Record<keyof IngredientFormData, string>>
   >({});
   const [isUnitOpen, setIsUnitOpen] = useState(false);
+  const [isItemTypeOpen, setIsItemTypeOpen] = useState(false);
   const [extraSearchQuery, setExtraSearchQuery] = useState("");
   const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
   const [fetchedProducts, setFetchedProducts] = useState<Product[]>([]);
 
   useEffect(() => {
     if (open) {
-      getProducts({ includeInactive: true, limit: 200 })
-        .then((res: any) => {
-          const rawList = res?.data || res?.products || res || [];
-          if (Array.isArray(rawList)) {
-            const mapped = rawList.map(mapProduct);
-            setFetchedProducts(mapped);
-          }
+      getAllProducts({ productKind: "menu", limit: 100 })
+        .then((res) => {
+          setFetchedProducts(res.products.map(mapProduct));
         })
-        .catch((err) => {
-          console.warn("Failed to fetch products in AddIngredientDialog:", err);
+        .catch((error: unknown) => {
+          showErrorToast(getProductErrorMessage(error));
         });
     }
   }, [open]);
@@ -453,7 +451,7 @@ const AddIngredientDialog = ({
         showCloseButton={false}
         className="max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[16px] bg-white p-0 ring-0 sm:max-w-[696px]"
       >
-        {isUnitOpen && (
+        {(isUnitOpen || isItemTypeOpen) && (
           <div className="pointer-events-none fixed inset-0 z-60 bg-black/40" />
         )}
 
@@ -556,6 +554,7 @@ const AddIngredientDialog = ({
                 ]}
                 selected={form.productType}
                 onSelect={(value) => set("productType", value)}
+                onOpenChange={setIsItemTypeOpen}
                 className="mt-2"
               />
             </div>

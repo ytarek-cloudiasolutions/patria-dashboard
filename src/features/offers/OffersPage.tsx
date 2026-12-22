@@ -13,28 +13,14 @@ import PromotionsOverview from "./components/PromotionsOverview";
 import CashierDiscountsSection from "./components/CashierDiscountsSection";
 import CreateComboDialog from "./components/CreateComboDialog";
 import ComboCard from "./components/ComboCard";
-import type { ComboDeal, Offer } from "./types";
-import { useProducts } from "@/features/products";
+import type { ComboDeal, ComboWriteRequest, Offer } from "./types";
 import type { Product } from "@/features/products/types";
+import { getAllProducts } from "@/features/products/api/productsApi";
+import { mapProducts } from "@/features/products/utils/productMappers";
 import { comboApi } from "./api/comboApi";
 import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
 
 type OfferFilterTab = "offers" | "banners" | "combos";
-
-const isComboProduct = (product: Product) => {
-  const productType = (product.productType || "").toLowerCase();
-  const category = (product.category || "").toLowerCase().trim();
-
-  return (
-    !product.isIngredient &&
-    productType !== "raw_material" &&
-    productType !== "service" &&
-    category !== "raw ingredients" &&
-    category !== "raw ingredient" &&
-    category !== "ingredients" &&
-    category !== "المكونات الخام"
-  );
-};
 
 const OffersPage = () => {
   const { t } = useTranslation();
@@ -44,10 +30,12 @@ const OffersPage = () => {
   const [isComboDialogOpen, setIsComboDialogOpen] = useState(false);
   const [editingCombo, setEditingCombo] = useState<ComboDeal | undefined>();
   const [combos, setCombos] = useState<ComboDeal[]>([]);
+  const [combosLoaded, setCombosLoaded] = useState(false);
+  const [comboProducts, setComboProducts] = useState<Product[]>([]);
+  const [isLoadingComboProducts, setIsLoadingComboProducts] = useState(false);
   const [comboProductSearch, setComboProductSearch] = useState("");
   const [broadcastOffer, setBroadcastOffer] = useState<Offer | undefined>();
   const [filterTab, setFilterTab] = useState<OfferFilterTab>("offers");
-  const { products, getProducts, isFetchingProducts } = useProducts();
 
   const {
     offers,
@@ -80,29 +68,41 @@ const OffersPage = () => {
   useEffect(() => {
     comboApi
       .getCombos()
-      .then((res) => setCombos(res.combos || []))
-      .catch(() => showErrorToast(t("Failed to load combo deals")));
+      .then((res) => setCombos(res.combos))
+      .catch(() => showErrorToast(t("Failed to load combo deals")))
+      .finally(() => setCombosLoaded(true));
   }, [t]);
 
   useEffect(() => {
-    if (!isComboDialogOpen) {
-      if (combos.length > 0) {
-        getProducts({ page: 1, limit: 100 });
-      }
-      return;
-    }
+    if (!combosLoaded || (!isComboDialogOpen && combos.length === 0)) return;
 
+    let cancelled = false;
+    setIsLoadingComboProducts(true);
     const timer = setTimeout(() => {
-      getProducts({
-        search: comboProductSearch.trim() || undefined,
-        page: 1,
+      getAllProducts({
+        productKind: "menu",
         limit: 100,
-      });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [comboProductSearch, combos.length, getProducts, isComboDialogOpen]);
+        search: isComboDialogOpen ? comboProductSearch.trim() || undefined : undefined,
+      })
+        .then((res) => {
+          if (!cancelled) setComboProducts(mapProducts(res.products));
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setComboProducts([]);
+            showErrorToast(t("Failed to load products"));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoadingComboProducts(false);
+        });
+    }, isComboDialogOpen ? 300 : 0);
 
-  const comboProducts = products.filter(isComboProduct);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [comboProductSearch, combos.length, combosLoaded, isComboDialogOpen, t]);
 
   const handleOpenCreateDialog = () => {
     setEditingOffer(undefined);
@@ -115,19 +115,15 @@ const OffersPage = () => {
     setIsComboDialogOpen(true);
   };
 
-  const handleSaveCombo = async (combo: ComboDeal) => {
-    const isEditing = Boolean(editingCombo);
+  const handleSaveCombo = async (combo: ComboWriteRequest) => {
     try {
-      if (isEditing) {
-        const res = await comboApi.updateCombo(combo.id, combo);
+      if (editingCombo) {
+        const res = await comboApi.updateCombo(editingCombo.id, combo);
         setCombos((current) =>
           current.map((existing) => (existing.id === res.combo.id ? res.combo : existing)),
         );
         showSuccessToast(t("Combo updated"));
       } else {
-        // combo.id here is a throwaway client-generated uuid (see
-        // CreateComboDialog) — the server assigns the real id; use its
-        // response, not the client's own value.
         const res = await comboApi.createCombo(combo);
         setCombos((current) => [res.combo, ...current]);
         showSuccessToast(t("Combo created"));
@@ -169,15 +165,14 @@ const OffersPage = () => {
     const oneYearLater = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
 
     const startDate = isBanner
-      ? now.toISOString()
-      : newOffer.startDate
-        ? new Date(newOffer.startDate).toISOString()
-        : now.toISOString();
+      ? now.toISOString().slice(0, 10)
+      : newOffer.startDate?.slice(0, 10) || now.toISOString().slice(0, 10);
     const endDate = isBanner
-      ? oneYearLater.toISOString()
-      : newOffer.endDate
-        ? new Date(newOffer.endDate).toISOString()
-        : oneYearLater.toISOString();
+      ? oneYearLater.toISOString().slice(0, 10)
+      : newOffer.endDate?.slice(0, 10) || oneYearLater.toISOString().slice(0, 10);
+    const status: "active" | "inactive" = newOffer.offerStatus
+      ? "active"
+      : "inactive";
 
     const buildPayload = (withImage: boolean) => ({
       name: newOffer.offerTitle,
@@ -186,8 +181,10 @@ const OffersPage = () => {
       discountValue: isBanner ? 0 : newOffer.offerPercentage,
       startDate,
       endDate,
-      status: newOffer.offerStatus ? "active" : "inactive",
-      productIds: newOffer.productIds ?? [],
+      status,
+      productIds: isBanner && newOffer.productId
+        ? [newOffer.productId]
+        : newOffer.productIds ?? [],
       offerType: newOffer.offerType || "standard",
       ...(withImage
         ? {}
@@ -201,10 +198,7 @@ const OffersPage = () => {
       minOrderAmount: isBanner ? 0 : newOffer.minOrderAmount ?? 0,
       isBanner,
       ...(isBanner && newOffer.releaseDate
-        ? { releaseDate: new Date(newOffer.releaseDate).toISOString() }
-        : {}),
-      ...(isBanner && newOffer.productId
-        ? { productId: newOffer.productId }
+        ? { releaseDate: newOffer.releaseDate.slice(0, 10) }
         : {}),
     });
 
@@ -224,9 +218,9 @@ const OffersPage = () => {
       });
       fd.append("bannerImage", imageFile);
       if (editingOffer) {
-        updateOfferInfo(String(editingOffer.id), fd as any);
+        updateOfferInfo(String(editingOffer.id), fd);
       } else {
-        createNewOffer(fd as any);
+        createNewOffer(fd);
       }
     } else {
       const payload = buildPayload(false);
@@ -339,7 +333,7 @@ const OffersPage = () => {
               <ComboCard
                 key={combo.id}
                 combo={combo}
-                products={products}
+                products={comboProducts}
                 onEdit={(comboToEdit) => {
                   setEditingCombo(comboToEdit);
                   setComboProductSearch("");
@@ -402,7 +396,7 @@ const OffersPage = () => {
           }
         }}
         products={comboProducts}
-        isLoadingProducts={isFetchingProducts}
+        isLoadingProducts={isLoadingComboProducts}
         onProductSearchChange={setComboProductSearch}
         onSave={handleSaveCombo}
         editingCombo={editingCombo}

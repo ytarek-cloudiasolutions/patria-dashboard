@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Zap, CheckCircle2, XCircle, Trash2, Loader2 } from "lucide-react";
 import { Switch } from "@/shared/components/ui/switch";
 import { Checkbox } from "@/shared/components/ui/checkbox";
@@ -43,14 +43,19 @@ const INITIAL_DISCOUNTS: CashierDiscount[] = [
   },
 ];
 
-const mapApiItemToDiscount = (item: CashierDiscountItem): CashierDiscount => ({
-  id: item._id || item.id || Date.now().toString(),
-  name: item.name,
-  discountType: item.discountType || "percentage",
-  value: item.value,
-  requiresApproval: Boolean(item.requiresApproval),
-  status: Boolean(item.isActive),
-});
+const mapApiItemToDiscount = (item: CashierDiscountItem): CashierDiscount => {
+  if (!item._id) {
+    throw new Error("Cashier discount response did not contain an id");
+  }
+  return {
+    id: item._id,
+    name: item.name,
+    discountType: item.discountType || "percentage",
+    value: item.value,
+    requiresApproval: item.requiresApproval,
+    status: item.isActive,
+  };
+};
 
 const CashierDiscountsSection = () => {
   const { t } = useTranslation();
@@ -62,23 +67,25 @@ const CashierDiscountsSection = () => {
   const [requiresApproval, setRequiresApproval] = useState(false);
   const [deletingDiscount, setDeletingDiscount] = useState<CashierDiscount | null>(null);
 
-  const fetchDiscounts = async () => {
+  const fetchDiscounts = useCallback(async () => {
     setIsLoading(true);
     try {
       const data = await cashierDiscountsApi.getCashierDiscounts();
-      if (Array.isArray(data)) {
-        setDiscounts(data.map(mapApiItemToDiscount));
-      }
+      setDiscounts(data.map(mapApiItemToDiscount));
     } catch (error) {
-      console.warn("Failed to fetch cashier discounts from API:", error);
+      showErrorToast(
+        error instanceof Error
+          ? error.message
+          : t("Failed to load cashier discounts"),
+      );
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [t]);
 
   useEffect(() => {
     fetchDiscounts();
-  }, []);
+  }, [fetchDiscounts]);
 
   const handleAddDiscount = async () => {
     if (!discountName.trim() || !valuePercent.trim()) return;
@@ -90,6 +97,7 @@ const CashierDiscountsSection = () => {
     try {
       const newItem = await cashierDiscountsApi.createCashierDiscount({
         name: discountName.trim(),
+        discountType: "percentage",
         value: numericValue,
         requiresApproval,
       });
@@ -122,7 +130,13 @@ const CashierDiscountsSection = () => {
     );
 
     try {
-      await cashierDiscountsApi.updateCashierDiscount(id, { isActive: nextStatus });
+      const updatedDiscount = await cashierDiscountsApi.updateCashierDiscount(id, {
+        isActive: nextStatus,
+      });
+      const mapped = mapApiItemToDiscount(updatedDiscount);
+      setDiscounts((prev) =>
+        prev.map((item) => (item.id === id ? mapped : item)),
+      );
       showSuccessToast(t("Discount status updated"));
     } catch (error: any) {
       setDiscounts((prev) =>

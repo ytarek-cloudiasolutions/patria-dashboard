@@ -15,16 +15,38 @@ export const getProducts = async (params?: GetProductsRequest) => {
   // Products tab, the Ingredients/Recipes tab, search, pagination, all of
   // it) always asked the backend to include soft-deleted products
   // regardless, completely bypassing the backend's own exclusion of them.
-  // A deleted product never actually stopped showing up — it looked
-  // exactly like "delete doesn't work". The two call sites that genuinely
-  // need to see deactivated products (the Availability modal, and the
-  // Ingredients dialog's picker) already pass `includeInactive: true`
-  // explicitly themselves, so nothing here needs a default at all.
+  // `includeInactive: true` includes soft-deleted products; ordinary product
+  // pickers should omit it so deleted records cannot be selected.
   const response = await api.get<GetProductsResponse>(
     PRODUCT_ENDPOINTS.PRODUCTS,
     { params },
   );
   return response.data;
+};
+
+export const getAllProducts = async (
+  params?: Omit<GetProductsRequest, "fetchAllPages" | "page">,
+) => {
+  const firstPage = await getProducts({ ...params, page: 1 });
+  if (!Array.isArray(firstPage.products)) {
+    throw new Error("Products response did not contain a product list");
+  }
+
+  const products = [...firstPage.products];
+  const reportedPages = Number(firstPage.pages);
+  const totalPages =
+    Number.isFinite(reportedPages) && reportedPages > 0
+      ? Math.floor(reportedPages)
+      : 1;
+  for (let page = 2; page <= totalPages; page += 1) {
+    const response = await getProducts({ ...params, page });
+    if (!Array.isArray(response.products)) {
+      throw new Error(`Products response for page ${page} was invalid`);
+    }
+    products.push(...response.products);
+  }
+
+  return { ...firstPage, products };
 };
 
 export const createProduct = async (formData: FormData) => {
@@ -91,6 +113,7 @@ export const reorderProducts = async (productIds: string[]) => {
 
 export const productsApi = {
   getProducts,
+  getAllProducts,
   createProduct,
   getProductById,
   updateProduct,
