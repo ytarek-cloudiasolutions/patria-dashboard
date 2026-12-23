@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Star } from "lucide-react";
+import axios from "axios";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { cn } from "@/lib/utils";
 import HeaderLayout from "@/layouts/HeaderLayout";
@@ -7,7 +8,7 @@ import SearchInputField from "@/shared/components/SearchInputField";
 import DropdownSelect from "@/shared/components/DropdownSelect";
 import DeleteDialog from "@/shared/components/DeleteDialog";
 import { api } from "@/config/api";
-import { showSuccessToast } from "@/shared/utils/toast";
+import { showErrorToast, showSuccessToast } from "@/shared/utils/toast";
 
 import OverallRatingCard from "./components/OverallRatingCard";
 import RatingDistributionCard from "./components/RatingDistributionCard";
@@ -50,6 +51,18 @@ const mapReview = (r: any, idx: number): Review => ({
     : "—",
   isHidden: r.isVisible === false,
 });
+
+const getReviewErrorMessage = (error: unknown) => {
+  if (axios.isAxiosError(error)) {
+    return (
+      error.response?.data?.message ??
+      error.response?.data?.error ??
+      error.message ??
+      "Something went wrong"
+    );
+  }
+  return error instanceof Error ? error.message : "Something went wrong";
+};
 
 const ReviewsPage = () => {
   const { t } = useTranslation();
@@ -95,7 +108,7 @@ const ReviewsPage = () => {
             setAllReviews(mapped);
           }
         })
-        .catch(() => {})
+        .catch((error) => showErrorToast(getReviewErrorMessage(error)))
         .finally(() => {
           setInitialLoading(false);
           setIsFetching(false);
@@ -161,9 +174,7 @@ const ReviewsPage = () => {
 
   const handleToggleVisibility = async (review: Review) => {
     try {
-      await api.patch(`/reviews/${review.id}/visibility`, {
-        isVisible: review.isHidden,
-      });
+      await api.patch(`/reviews/${review.id}/visibility`);
       setReviews((prev) =>
         prev.map((r) =>
           r.id === review.id ? { ...r, isHidden: !r.isHidden } : r,
@@ -174,8 +185,9 @@ const ReviewsPage = () => {
           r.id === review.id ? { ...r, isHidden: !r.isHidden } : r,
         ),
       );
-    } catch {
-      // silently ignore
+      showSuccessToast(t("Review visibility updated"));
+    } catch (error) {
+      showErrorToast(getReviewErrorMessage(error));
     }
   };
 
@@ -186,8 +198,8 @@ const ReviewsPage = () => {
       setReviews((prev) => prev.filter((r) => r.id !== deletingReview.id));
       setAllReviews((prev) => prev.filter((r) => r.id !== deletingReview.id));
       showSuccessToast(t("Review deleted"));
-    } catch {
-      // silently ignore
+    } catch (error) {
+      showErrorToast(getReviewErrorMessage(error));
     }
     setDeletingReview(null);
   };

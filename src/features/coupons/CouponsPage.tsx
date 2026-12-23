@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CircleX,
   Plus,
@@ -11,31 +11,65 @@ import DefaultButton from "@/shared/components/DefaultButton";
 import OverviewCard from "@/shared/components/OverviewCard";
 import SearchInputField from "@/shared/components/SearchInputField";
 import DropdownSelect from "@/shared/components/DropdownSelect";
-import { api } from "@/config/api";
 import { showErrorToast, showSuccessToast } from "@/shared/utils/toast";
 import type { Coupon } from "./types";
+import { couponsApi, type CouponRecord, type CouponWriteRequest } from "./api/couponsApi";
 import CouponsTable from "./components/CouponsTable";
 import CreateCouponDialog from "./components/CreateCouponDialog";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 
 const CATEGORY_OPTIONS = [
-  { label: "All Categories", value: "all" },
+  { label: "All Types", value: "all" },
   { label: "Percentage (%)", value: "percentage" },
   { label: "Fixed Price (EGP)", value: "fixed" },
 ];
 
-const mapCoupon = (c: any, idx: number): Coupon => ({
-  id: c._id ?? idx,
-  code: c.code ?? "",
-  discountType: c.discountType ?? "percentage",
-  discountValue: c.discountValue ?? 0,
-  minOrderAmount: c.minOrderAmount ?? 0,
-  usageLimit: c.maxUses ?? 0,
-  usedCount: c.usedCount ?? 0,
-  startDate: c.startDate ? c.startDate.split("T")[0] : "",
-  endDate: c.expiryDate ? c.expiryDate.split("T")[0] : "",
-  isActive: c.isActive ?? true,
+const mapCoupon = (c: CouponRecord): Coupon => {
+  if (!c._id) {
+    throw new Error("Coupon response did not contain an id");
+  }
+  return {
+    id: c._id,
+    code: c.code,
+    discountType: c.discountType,
+    discountValue: c.discountValue,
+    minOrderAmount: c.minOrderAmount ?? 0,
+    usageLimit: c.maxUses ?? 0,
+    usedCount: c.usedCount ?? 0,
+    startDate: c.startDate?.slice(0, 10) ?? "",
+    endDate: c.expiryDate?.slice(0, 10) ?? "",
+    isActive: c.isActive,
+  };
+};
+
+const toCouponWriteRequest = (coupon: Coupon): CouponWriteRequest => ({
+  code: coupon.code,
+  discountType: coupon.discountType,
+  discountValue: coupon.discountValue,
+  minOrderAmount: coupon.minOrderAmount,
+  maxUses: coupon.usageLimit === 0 ? null : coupon.usageLimit,
+  ...(coupon.startDate ? { startDate: coupon.startDate } : {}),
+  ...(coupon.endDate ? { expiryDate: coupon.endDate } : {}),
+  isActive: coupon.isActive,
 });
+
+const getCouponErrorMessage = (error: unknown, fallback: string): string => {
+  if (error instanceof Error && "response" in error) {
+    const response = error.response;
+    if (typeof response === "object" && response !== null && "data" in response) {
+      const data = response.data;
+      if (
+        typeof data === "object" &&
+        data !== null &&
+        "message" in data &&
+        typeof data.message === "string"
+      ) {
+        return data.message;
+      }
+    }
+  }
+  return error instanceof Error ? error.message : fallback;
+};
 
 const CouponsPage = () => {
   const { t } = useTranslation();
@@ -47,19 +81,22 @@ const CouponsPage = () => {
   const [category, setCategory] = useState("all");
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
 
-  const fetchCoupons = () => {
+  const fetchCoupons = useCallback(() => {
     setLoading(true);
-    api
-      .get("/coupons", { params: { limit: 100 } })
-      .then((res) => {
-        const raw: any[] = res.data?.data ?? res.data?.coupons ?? [];
-        setCoupons(raw.map(mapCoupon));
+    couponsApi
+      .getAll()
+      .then((records) => {
+        setCoupons(records.map(mapCoupon));
       })
-      .catch(() => {})
+      .catch((error: unknown) => {
+        showErrorToast(getCouponErrorMessage(error, t("Failed to load coupons")));
+      })
       .finally(() => setLoading(false));
-  };
+  }, [t]);
 
-  useEffect(() => { fetchCoupons(); }, []);
+  useEffect(() => {
+    fetchCoupons();
+  }, [fetchCoupons]);
 
   const stats = useMemo(
     () => ({
@@ -89,59 +126,58 @@ const CouponsPage = () => {
     setIsDialogOpen(true);
   };
 
-  const handleDeleteCoupon = async (couponId: number) => {
+  const handleDeleteCoupon = async (couponId: string) => {
     try {
-      await api.delete(`/coupons/${couponId}`);
+      await couponsApi.delete(couponId);
       setCoupons((prev) => prev.filter((c) => c.id !== couponId));
       showSuccessToast(t("Coupon deleted"));
-    } catch {
-      showErrorToast(t("Failed to delete coupon"));
+    } catch (error) {
+      showErrorToast(getCouponErrorMessage(error, t("Failed to delete coupon")));
     }
   };
 
-  const handleStatusChange = async (couponId: number, newStatus: boolean) => {
+  const handleStatusChange = async (couponId: string, newStatus: boolean) => {
     try {
       const coupon = coupons.find((c) => c.id === couponId);
       if (!coupon) return;
-      await api.put(`/coupons/${couponId}`, {
-        code: coupon.code,
-        discountType: coupon.discountType,
-        discountValue: coupon.discountValue,
+      const updated = await couponsApi.update(couponId, {
+        ...toCouponWriteRequest(coupon),
         isActive: newStatus,
       });
+      const mapped = mapCoupon(updated);
       setCoupons((prev) =>
-        prev.map((c) => (c.id === couponId ? { ...c, isActive: newStatus } : c)),
+        prev.map((c) => (c.id === couponId ? mapped : c)),
       );
-    } catch {
-      showErrorToast(t("Failed to update coupon"));
+      showSuccessToast(t("Coupon status updated"));
+    } catch (error) {
+      showErrorToast(getCouponErrorMessage(error, t("Failed to update coupon")));
     }
   };
 
-  const handleSaveCoupon = async (coupon: Coupon) => {
+  const handleSaveCoupon = async (coupon: Coupon): Promise<boolean> => {
     try {
-      const payload = {
-        code: coupon.code,
-        discountType: coupon.discountType,
-        discountValue: coupon.discountValue,
-        minOrderAmount: coupon.minOrderAmount,
-        maxUses: coupon.usageLimit || undefined,
-        startDate: coupon.startDate || undefined,
-        expiryDate: coupon.endDate || undefined,
-        isActive: coupon.isActive,
-      };
+      const payload = toCouponWriteRequest(coupon);
 
+      let savedCoupon: CouponRecord;
       if (editingCoupon) {
-        await api.put(`/coupons/${editingCoupon.id}`, payload);
+        savedCoupon = await couponsApi.update(editingCoupon.id, payload);
         showSuccessToast(t("Coupon updated"));
       } else {
-        await api.post("/coupons", payload);
+        savedCoupon = await couponsApi.create(payload);
         showSuccessToast(t("Coupon created"));
       }
-      fetchCoupons();
+      const mapped = mapCoupon(savedCoupon);
+      setCoupons((prev) =>
+        editingCoupon
+          ? prev.map((item) => (item.id === mapped.id ? mapped : item))
+          : [mapped, ...prev],
+      );
       setIsDialogOpen(false);
       setEditingCoupon(undefined);
-    } catch (err: any) {
-      showErrorToast(err?.response?.data?.message ?? t("Failed to save coupon"));
+      return true;
+    } catch (error) {
+      showErrorToast(getCouponErrorMessage(error, t("Failed to save coupon")));
+      return false;
     }
   };
 
@@ -222,7 +258,7 @@ const CouponsPage = () => {
         <SearchInputField
           value={search}
           onChange={setSearch}
-          placeholder={t("Search products...")}
+          placeholder={t("Search coupon codes...")}
           className="flex-1"
         />
         <DropdownSelect

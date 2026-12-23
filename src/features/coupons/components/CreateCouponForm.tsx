@@ -17,7 +17,7 @@ import type { Coupon } from "../types";
 
 interface CreateCouponFormProps {
   id?: string;
-  onSubmit: (coupon: Coupon) => void;
+  onSubmit: (coupon: Coupon) => Promise<boolean>;
   editingCoupon?: Coupon;
 }
 
@@ -79,36 +79,40 @@ const CreateCouponForm = ({
     } else if (discountType === "percentage" && Number(discountValue) > 100) {
       newErrors.discountValue = "Percentage cannot exceed 100";
     }
-    if (!startDate) newErrors.startDate = "Start date is required";
-    if (!endDate) {
-      newErrors.endDate = "End date is required";
-    } else if (startDate && endDate <= startDate) {
+    if (startDate && endDate && endDate <= startDate) {
       newErrors.endDate = "End date must be after start date";
+    }
+    const minimumOrder = Number(minOrderAmount);
+    if (!Number.isFinite(minimumOrder) || minimumOrder < 0) {
+      newErrors.minOrderAmount = "Enter a valid non-negative amount";
+    }
+    const maximumUses = Number(usageLimit);
+    if (!Number.isInteger(maximumUses) || maximumUses < 0) {
+      newErrors.usageLimit = "Enter a valid non-negative whole number";
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
 
     const coupon: Coupon = {
-      id: editingCoupon?.id ?? Date.now(),
+      id: editingCoupon?.id ?? "",
       code: code.trim().toUpperCase(),
       discountType,
       discountValue: parseFloat(discountValue),
-      minOrderAmount: parseFloat(minOrderAmount) || 0,
-      usageLimit: parseInt(usageLimit) || 0,
+      minOrderAmount: Number(minOrderAmount),
+      usageLimit: Number(usageLimit),
       usedCount: editingCoupon?.usedCount ?? 0,
       startDate,
       endDate,
       isActive,
     };
 
-    onSubmit(coupon);
-    resetForm();
+    if (await onSubmit(coupon)) resetForm();
   };
 
   const overlayOpen = isDiscountMenuOpen || isStatusMenuOpen;
@@ -138,7 +142,7 @@ const CreateCouponForm = ({
             }}
           />
           {errors.code && (
-            <p className="text-[#C90000] text-[13px] mt-1">{errors.code}</p>
+            <p className="text-[#C90000] text-[13px] mt-1">{t(errors.code)}</p>
           )}
         </div>
 
@@ -228,7 +232,7 @@ const CreateCouponForm = ({
             />
             {errors.discountValue && (
               <p className="text-[#C90000] text-[13px] mt-1">
-                {errors.discountValue}
+                {t(errors.discountValue)}
               </p>
             )}
           </div>
@@ -253,6 +257,11 @@ const CreateCouponForm = ({
                 },
               }}
             />
+            {errors.minOrderAmount && (
+              <p className="mt-1 text-[13px] text-[#C90000]">
+                {t(errors.minOrderAmount)}
+              </p>
+            )}
             <p className="text-[12px] text-[#8B8B8B] mt-1">{t("Optional")}</p>
           </div>
 
@@ -273,6 +282,11 @@ const CreateCouponForm = ({
                 },
               }}
             />
+            {errors.usageLimit && (
+              <p className="mt-1 text-[13px] text-[#C90000]">
+                {t(errors.usageLimit)}
+              </p>
+            )}
             <p className="text-[12px] text-[#8B8B8B] mt-1">{t("Optional — 0 means unlimited")}</p>
           </div>
         </div>
@@ -281,7 +295,7 @@ const CreateCouponForm = ({
         <div className="flex flex-col gap-5 sm:flex-row">
           <div className="flex-1">
             <Label className="text-[#000000] text-[16px] font-medium mb-2.5 block">
-              {t("Start Date")}<span className="text-[#C90000]">*</span>
+              {t("Start Date")}
             </Label>
             <DatePicker
               value={startDate}
@@ -294,16 +308,12 @@ const CreateCouponForm = ({
               popoverPlacement="bottom-right"
               withBackdrop
             />
-            {errors.startDate && (
-              <p className="text-[#C90000] text-[13px] mt-1">
-                {errors.startDate}
-              </p>
-            )}
+            <p className="mt-1 text-[12px] text-[#8B8B8B]">{t("Optional")}</p>
           </div>
 
           <div className="flex-1">
             <Label className="text-[#000000] text-[16px] font-medium mb-2.5 block">
-              {t("End Date")}<span className="text-[#C90000]">*</span>
+              {t("End Date")}
             </Label>
             <DatePicker
               value={endDate}
@@ -318,8 +328,11 @@ const CreateCouponForm = ({
             />
             {errors.endDate && (
               <p className="text-[#C90000] text-[13px] mt-1">
-                {errors.endDate}
+                {t(errors.endDate)}
               </p>
+            )}
+            {!errors.endDate && (
+              <p className="mt-1 text-[12px] text-[#8B8B8B]">{t("Optional")}</p>
             )}
           </div>
         </div>

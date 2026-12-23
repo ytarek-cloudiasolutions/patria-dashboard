@@ -9,6 +9,7 @@ export interface GetCustomersRequest {
   page?: number;
   limit?: number;
   search?: string;
+  tier?: "Bronze" | "Silver" | "Gold";
 }
 
 export interface GetCustomersResponse {

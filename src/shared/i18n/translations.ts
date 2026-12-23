@@ -493,6 +493,8 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Total No. of Coupons": "إجمالي عدد الكوبونات",
   "Inactive Coupons": "الكوبونات غير النشطة",
   "All Categories": "كل الفئات",
+  "All Types": "كل الأنواع",
+  "Search coupon codes...": "ابحث عن أكواد الكوبونات...",
   "Percentage (%)": "نسبة مئوية (%)",
   "Fixed Price (EGP)": "سعر ثابت (ج.م)",
   // Coupons table headers
@@ -503,6 +505,15 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "NO. OF USAGE": "عدد مرات الاستخدام",
   DURATION: "المدة",
   "No coupons found.": "لا توجد كوبونات.",
+  "Failed to load coupons": "فشل تحميل الكوبونات",
+  "Failed to copy coupon code": "فشل نسخ كود الكوبون",
+  "Coupon created": "تم إنشاء الكوبون",
+  "Coupon updated": "تم تحديث الكوبون",
+  "Coupon deleted": "تم حذف الكوبون",
+  "Coupon status updated": "تم تحديث حالة الكوبون",
+  "Failed to save coupon": "فشل حفظ الكوبون",
+  "Failed to update coupon": "فشل تحديث الكوبون",
+  "Failed to delete coupon": "فشل حذف الكوبون",
   // Create coupon form / dialog
   "Edit Coupon": "تعديل الكوبون",
   "Create a New Coupon": "إنشاء كوبون جديد",
@@ -513,6 +524,13 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   Optional: "اختياري",
   "Maximum Usage": "الحد الأقصى للاستخدام",
   "Optional — 0 means unlimited": "اختياري — 0 يعني غير محدود",
+  "Enter a valid non-negative amount": "أدخل مبلغاً صحيحاً غير سالب",
+  "Enter a valid non-negative whole number": "أدخل رقماً صحيحاً كاملاً غير سالب",
+  "Discount code is required": "كود الخصم مطلوب",
+  "Discount value is required": "قيمة الخصم مطلوبة",
+  "Enter a valid positive number": "أدخل رقماً موجباً صحيحاً",
+  "Percentage cannot exceed 100": "لا يمكن أن تتجاوز النسبة 100",
+  "End date must be after start date": "يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء",
 
   // Inventory module
   "All Warehouses": "كل المستودعات",

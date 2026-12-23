@@ -7,6 +7,7 @@ import type {
   UpdateStockRequest,
   BulkUpdateStockRequest,
   BulkStockActionRequest,
+  ApiEnvelope,
 } from "../store/inventoryTypes";
 
 export const getInventory = async (
@@ -22,41 +23,47 @@ export const getInventory = async (
   if (params?.categoryId) queryParams.categoryId = params.categoryId;
   if (params?.search) queryParams.search = params.search;
 
-  const response = await api.get<GetInventoryResponse>(
+  const response = await api.get<ApiEnvelope<GetInventoryResponse>>(
     INVENTORY_ENDPOINTS.INVENTORY,
     { params: Object.keys(queryParams).length > 0 ? queryParams : undefined },
   );
-  return response.data;
+  // The documented response is enveloped, while some deployed responses return
+  // the payload directly. Accept both shapes at the API boundary.
+  return response.data?.data ?? response.data;
 };
 
 export const getShortages = async () => {
-  const response = await api.get<GetShortagesResponse>(
+  const response = await api.get<ApiEnvelope<GetShortagesResponse>>(
     INVENTORY_ENDPOINTS.SHORTAGES,
   );
-  return response.data;
+  return response.data?.data ?? response.data;
 };
 
 export const synchronizeInventory = async () => {
-  const response = await api.post<{ message: string; updated: number }>(
+  const response = await api.post<ApiEnvelope<{ updated: number }>>(
     INVENTORY_ENDPOINTS.SYNCHRONIZE,
   );
-  return response.data;
+  const payload = response.data?.data ?? response.data;
+  return {
+    message: response.data?.message ?? "",
+    updated: payload?.updated ?? 0,
+  };
 };
 
 export const updateStock = async (id: string, data: UpdateStockRequest) => {
-  const response = await api.put<{ message: string }>(
+  const response = await api.put<ApiEnvelope<{ product: object; stockQty: number }>>(
     INVENTORY_ENDPOINTS.STOCK(id),
     data,
   );
-  return response.data;
+  return { message: response.data?.message ?? "" };
 };
 
 export const bulkUpdateStock = async (data: BulkUpdateStockRequest) => {
-  const response = await api.put<{ message: string }>(
+  const response = await api.put<ApiEnvelope<null>>(
     INVENTORY_ENDPOINTS.BULK_UPDATE,
     data,
   );
-  return response.data;
+  return { message: response.data?.message ?? "" };
 };
 
 export const bulkStockAction = async (data: BulkStockActionRequest) => {
@@ -75,11 +82,11 @@ export const bulkStockAction = async (data: BulkStockActionRequest) => {
     payload.postOpeningBalance = data.postOpeningBalance;
   }
 
-  const response = await api.post<{ message: string }>(
+  const response = await api.post<ApiEnvelope<{ updated: object[]; openingBalance: object | null }>>(
     INVENTORY_ENDPOINTS.BULK_STOCK_ACTION,
     payload,
   );
-  return response.data;
+  return { message: response.data?.message ?? "" };
 };
 
 export const inventoryApi = {

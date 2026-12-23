@@ -9,7 +9,7 @@ export type ReviewCategory =
 export type OrderType = "Delivery" | "Pickup" | "Dine-in";
 
 export interface Review {
-  id: number;
+  id: string | number;
   customerName: string;
   customerCode: string;
   orderId: string;

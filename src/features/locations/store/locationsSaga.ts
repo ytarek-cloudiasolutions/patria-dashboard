@@ -25,20 +25,12 @@ import type {
 function* handleGetLocations() {
   try {
     const response: GetLocationsResponse = yield call(getLocations);
-    const data = (response as any).data || response;
-    const locationsList = Array.isArray(data)
-      ? data
-      : Array.isArray(data?.locations)
-      ? data.locations
-      : Array.isArray(response)
-      ? response
-      : [];
 
     yield put(
       locationsActions.getLocationsSuccess({
-        locations: locationsList,
-        stats: data?.stats || { total: 0, active: 0, inactive: 0 },
-        message: response.message || "Locations fetched successfully",
+        locations: response.locations || [],
+        stats: response.stats || { total: 0, active: 0, inactive: 0 },
+        message: "Locations fetched successfully",
       }),
     );
   } catch (error) {
@@ -54,12 +46,11 @@ function* handleCreateLocation(action: PayloadAction<CreateLocationRequest>) {
       createLocation,
       action.payload,
     );
-    const data = (response as any).data || response;
 
     yield call(showSuccessToast, response.message || "Location created successfully");
     yield put(
       locationsActions.createLocationSuccess({
-        location: data.location || data,
+        location: response.location,
         message: response.message || "Location created successfully",
       }),
     );
@@ -76,12 +67,11 @@ function* handleUpdateLocation(action: PayloadAction<UpdateLocationRequest>) {
       updateLocation,
       action.payload,
     );
-    const data = (response as any).data || response;
 
     yield call(showSuccessToast, response.message || "Location updated successfully");
     yield put(
       locationsActions.updateLocationSuccess({
-        location: data.location || data,
+        location: response.location,
         message: response.message || "Location updated successfully",
       }),
     );
@@ -121,12 +111,11 @@ function* handleToggleLocationStatus(
       toggleLocationStatus,
       action.payload,
     );
-    const data = (response as any).data || response;
 
     yield call(showSuccessToast, response.message || "Status updated successfully");
     yield put(
       locationsActions.toggleLocationStatusSuccess({
-        location: data.location || data,
+        location: response.location,
         message: response.message || "Status updated successfully",
       }),
     );

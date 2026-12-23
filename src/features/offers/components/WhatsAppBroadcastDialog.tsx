@@ -52,23 +52,25 @@ const ensureBase64DataUrl = async (
 ): Promise<string | undefined> => {
   if (!fileOrUrl) return undefined;
 
-  const toDataUrl = (blob: Blob) =>
-    new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") resolve(reader.result);
-        else reject(new Error("Image could not be converted to a data URL"));
-      };
-      reader.onerror = () =>
-        reject(reader.error || new Error("Image could not be read"));
-      reader.readAsDataURL(blob);
-    });
+  const toJpegDataUrl = async (blob: Blob) => {
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Image could not be converted for WhatsApp");
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return canvas.toDataURL("image/jpeg", 0.9);
+  };
 
-  if (fileOrUrl instanceof File) return toDataUrl(fileOrUrl);
+  if (fileOrUrl instanceof File) return toJpegDataUrl(fileOrUrl);
 
   if (typeof fileOrUrl === "string") {
     if (fileOrUrl.startsWith("data:image/")) {
-      return fileOrUrl;
+      const response = await fetch(fileOrUrl);
+      if (!response.ok) throw new Error("Unable to read broadcast image");
+      return toJpegDataUrl(await response.blob());
     }
 
     let fullUrl = fileOrUrl;
@@ -84,7 +86,7 @@ const ensureBase64DataUrl = async (
     if (!response.ok) {
       throw new Error("Unable to load the image for WhatsApp broadcast");
     }
-    return toDataUrl(await response.blob());
+    return toJpegDataUrl(await response.blob());
   }
 
   return undefined;
@@ -251,7 +253,13 @@ const WhatsAppBroadcastDialog = ({
         ...(base64Image ? { image: base64Image } : {}),
       });
       if (result.sent < result.total) {
-        showErrorToast(`${result.sent}/${result.total} ${t("WhatsApp messages sent")}`);
+        const failures = result.results
+          .filter((delivery) => !delivery.success)
+          .map((delivery) => `${delivery.phone}: ${delivery.error || t("Send failed")}`)
+          .join("; ");
+        showErrorToast(
+          `${result.sent}/${result.total} ${t("WhatsApp messages sent")}${failures ? ` — ${failures}` : ""}`,
+        );
       } else {
         showSuccessToast(t("WhatsApp message sent successfully"));
       }
