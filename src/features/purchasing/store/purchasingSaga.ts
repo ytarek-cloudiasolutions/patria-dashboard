@@ -1,7 +1,7 @@
 import { all, call, put, takeLatest } from "redux-saga/effects";
 import type { PayloadAction } from "@reduxjs/toolkit";
 import axios from "axios";
-import { purchasingApi } from "../api/purchasingApi";
+import { getAllPurchaseOrders, purchasingApi } from "../api/purchasingApi";
 import { purchasingActions } from "./purchasingSlice";
 import { showErrorToast, showSuccessToast } from "@/shared/utils/toast";
 import type {
@@ -30,7 +30,7 @@ function* handleGetPurchaseOrders(
 ) {
   try {
     const response: GetPurchaseOrdersResponse = yield call(
-      purchasingApi.getPurchaseOrders,
+      getAllPurchaseOrders,
       action.payload,
     );
     yield put(purchasingActions.getPurchaseOrdersSuccess(response));
@@ -41,11 +41,9 @@ function* handleGetPurchaseOrders(
   }
 }
 
-const extractPurchaseOrder = (response: any) =>
-  response?.purchaseOrder ??
-  response?.data?.purchaseOrder ??
-  response?.data ??
-  (response?._id ? response : undefined);
+const extractPurchaseOrder = (
+  response: CreatePurchaseOrderResponse | PurchaseOrderActionResponse,
+) => response.purchaseOrder;
 
 function* handleCreatePurchaseOrder(
   action: PayloadAction<CreatePurchaseOrderRequest>,
@@ -58,7 +56,7 @@ function* handleCreatePurchaseOrder(
     const createdPo = extractPurchaseOrder(response);
     yield call(
       showSuccessToast,
-      (response as any)?.message || "Purchase order created successfully",
+      response.message || "Purchase order created successfully",
     );
     yield put(
       purchasingActions.createPurchaseOrderSuccess({
@@ -83,7 +81,7 @@ function* handleSubmitPurchaseOrder(action: PayloadAction<{ id: string }>) {
     const updatedPo = extractPurchaseOrder(response);
     yield call(
       showSuccessToast,
-      (response as any)?.message || "Purchase order submitted",
+      response.message || "Purchase order submitted",
     );
     if (updatedPo) {
       yield put(
@@ -110,7 +108,7 @@ function* handleCancelPurchaseOrder(action: PayloadAction<{ id: string }>) {
     const updatedPo = extractPurchaseOrder(response);
     yield call(
       showSuccessToast,
-      (response as any)?.message || "Purchase order cancelled",
+      response.message || "Purchase order cancelled",
     );
     if (updatedPo) {
       yield put(

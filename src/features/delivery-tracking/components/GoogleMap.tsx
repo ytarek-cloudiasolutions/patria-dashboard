@@ -13,7 +13,7 @@ interface GoogleMapProps {
 const STATUS_COLORS: Record<string, string> = {
   Active: "#22c55e",
   "On-Route": "#f97316",
-  Delivered: "#9ca3af",
+  Offline: "#9ca3af",
 };
 
 const ALEXANDRIA_CENTER = { lat: 31.2001, lng: 29.9187 };

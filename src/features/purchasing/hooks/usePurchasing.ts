@@ -15,6 +15,7 @@ export const usePurchasing = () => {
   const pagination = useSelector(
     (state: AppState) => state.purchasing.pagination,
   );
+  const stats = useSelector((state: AppState) => state.purchasing.stats);
   const loading = useSelector((state: AppState) => state.purchasing.loading);
   const errors = useSelector((state: AppState) => state.purchasing.errors);
   const successMessage = useSelector(
@@ -56,6 +57,7 @@ export const usePurchasing = () => {
   return {
     purchaseOrders,
     pagination,
+    stats,
     loading,
     errors,
     successMessage,

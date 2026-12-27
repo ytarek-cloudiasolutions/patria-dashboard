@@ -149,11 +149,12 @@ const subscriptionSlice = createSlice({
       action: PayloadAction<{ id: string; message?: string }>,
     ) => {
       state.loading.delete = false;
-      state.subscriptions = state.subscriptions.filter(
-        (sub) => String(sub.id) !== action.payload.id,
+      const subscription = state.subscriptions.find(
+        (sub) => String(sub.id) === action.payload.id,
       );
+      if (subscription) subscription.status = "Cancelled";
       state.successMessage =
-        action.payload.message || "Subscription deleted successfully";
+        action.payload.message || "Subscription cancelled successfully";
     },
     deleteSubscriptionFailure: (state, action: PayloadAction<string>) => {
       setOperationFailure(state, "delete", action.payload);

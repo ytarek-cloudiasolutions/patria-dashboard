@@ -89,7 +89,7 @@ const mapApiOrder = (o: any): PurchaseOrder => ({
 
 const ProcurementPage = () => {
   const { t } = useTranslation();
-  const { purchaseOrders: apiOrders, getPurchaseOrders, createPurchaseOrder, submitPurchaseOrder, loading: purchasingLoading } = usePurchasing();
+  const { purchaseOrders: apiOrders, stats: apiStats, getPurchaseOrders, createPurchaseOrder, submitPurchaseOrder, loading: purchasingLoading } = usePurchasing();
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
 
   // Real suppliers/warehouses/products for the Create PO dialog — it used
@@ -418,10 +418,10 @@ const ProcurementPage = () => {
       </div>
 
       <PurchasingOverview
-        totalPurchases={overview.total}
-        pendingRequests={overview.pending}
-        requestsReceived={overview.received}
-        canceled={overview.canceled}
+        totalPurchases={apiStats.totalPurchases ?? overview.total}
+        pendingRequests={apiStats.pendingCount ?? overview.pending}
+        requestsReceived={apiStats.receivedCount ?? overview.received}
+        canceled={apiStats.cancelledCount ?? overview.canceled}
       />
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">

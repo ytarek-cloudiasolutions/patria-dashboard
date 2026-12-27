@@ -22,10 +22,10 @@ const statusStyles: Record<
     border: "border-[#059B5A]",
     text: "text-[#059B5A]",
   },
-  Delivered: {
-    bg: "bg-[#E2F4ED]",
-    border: "border-[#059B5A]",
-    text: "text-[#059B5A]",
+  Offline: {
+    bg: "bg-[#F1F1F1]",
+    border: "border-[#8B8B8B]",
+    text: "text-[#666666]",
   },
 };
 

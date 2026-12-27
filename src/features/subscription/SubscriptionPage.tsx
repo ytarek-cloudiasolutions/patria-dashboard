@@ -21,6 +21,11 @@ import type {
   Subscription,
 } from "./types";
 
+const toApiFrequency = (frequency: string) =>
+  frequency.toLowerCase() === "bi-weekly"
+    ? "bi_weekly"
+    : frequency.toLowerCase();
+
 const SubscriptionPage = () => {
   const { t } = useTranslation();
 
@@ -153,7 +158,7 @@ const SubscriptionPage = () => {
     createNewSubscription({
       customerId: data.customerId,
       productId: data.productId,
-      frequency: data.frequency.toLowerCase(),
+      frequency: toApiFrequency(data.frequency),
       quantity: Number(data.quantity) || 1,
       nextDeliveryDate: new Date(data.firstDelivery).toISOString(),
       status: "active",
@@ -167,10 +172,10 @@ const SubscriptionPage = () => {
   ) => {
     if (!editingSubscription) return;
     updateSubscriptionInfo(String(id), {
-      customerId: editingSubscription.customerId,
-      productId: editingSubscription.productId,
+      customerId: data.customerId,
+      productId: data.productId,
       status: data.status.toLowerCase(),
-      frequency: data.frequency.toLowerCase(),
+      frequency: toApiFrequency(data.frequency),
       quantity: Number(data.quantity) || 1,
       nextDeliveryDate: data.nextDelivery ? new Date(data.nextDelivery).toISOString() : undefined,
     });
@@ -205,7 +210,7 @@ const SubscriptionPage = () => {
         <div className="flex flex-wrap gap-3">
           <DefaultButton
             data={{
-              buttonText: t("Run Renewls"),
+              buttonText: t("Run Renewals"),
               icon: <RefreshCw className="size-4.5 transition-transform duration-500 group-hover:rotate-180" />,
               variant: "outline",
               onClick: runRenewals,
@@ -271,6 +276,8 @@ const SubscriptionPage = () => {
         subscription={editingSubscription}
         onOpenChange={(open) => !open && setEditingSubscription(null)}
         onSave={handleUpdateSubscription}
+        users={users}
+        products={products}
       />
 
       <CancelSubscriptionDialog

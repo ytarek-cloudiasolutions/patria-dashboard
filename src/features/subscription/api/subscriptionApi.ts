@@ -1,4 +1,6 @@
 import { api } from "@/config/api";
+import { getAllCustomers } from "@/features/customers/api/customersApi";
+import { getAllProducts } from "@/features/products/api/productsApi";
 import { SUBSCRIPTION_ENDPOINTS } from "../constants/subscriptionConstants";
 import type {
   GetSubscriptionsRequest,
@@ -7,12 +9,28 @@ import type {
   SubscriptionStats,
 } from "../store/subscriptionTypes";
 
-export const getSubscriptions = async (params?: GetSubscriptionsRequest) => {
-  const response = await api.get<GetSubscriptionsResponse>(
+export const getSubscriptions = async (
+  params?: GetSubscriptionsRequest,
+): Promise<GetSubscriptionsResponse> => {
+  const limit = params?.limit ?? 100;
+  const first = await api.get<GetSubscriptionsResponse>(
     SUBSCRIPTION_ENDPOINTS.SUBSCRIPTIONS,
-    { params },
+    { params: { ...params, page: params?.page ?? 1, limit } },
   );
-  return response.data;
+  const subscriptions = Array.isArray(first.data.data) ? [...first.data.data] : [];
+  const totalPages = params?.page
+    ? 1
+    : Math.max(1, Number(first.data.pagination?.totalPages) || 1);
+
+  for (let page = 2; page <= totalPages; page += 1) {
+    const response = await api.get<GetSubscriptionsResponse>(
+      SUBSCRIPTION_ENDPOINTS.SUBSCRIPTIONS,
+      { params: { ...params, page, limit } },
+    );
+    if (Array.isArray(response.data.data)) subscriptions.push(...response.data.data);
+  }
+
+  return { ...first.data, data: subscriptions };
 };
 
 export const createSubscription = async (data: CreateSubscriptionRequest) => {
@@ -39,25 +57,18 @@ export const updateSubscription = async (id: string, data: any) => {
 };
 
 export const deleteSubscription = async (id: string) => {
-  const response = await api.delete<{ message: string }>(
+  const response = await api.delete<{ subscription: any }>(
     SUBSCRIPTION_ENDPOINTS.SUBSCRIPTION_BY_ID(id),
   );
   return response.data;
 };
 
 export const getUsers = async () => {
-  const response = await api.get<{ data: any[] } | any[]>(
-    SUBSCRIPTION_ENDPOINTS.USERS,
-  );
-  return response.data;
+  return getAllCustomers({ limit: 100 });
 };
 
 export const getProducts = async () => {
-  const response = await api.get<{ products: any[] } | { data: any[] } | any[]>(
-    SUBSCRIPTION_ENDPOINTS.PRODUCTS,
-    { params: { limit: 100 } }, // Load up to 100 products to populate dropdown
-  );
-  return response.data;
+  return getAllProducts({ limit: 100 });
 };
 
 export const runRenewals = async () => {

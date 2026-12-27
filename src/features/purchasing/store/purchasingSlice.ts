@@ -8,6 +8,7 @@ import type {
   GetPurchaseOrdersResponse,
   CreatePurchaseOrderRequest,
   ApiPurchaseOrder,
+  PurchaseOrderStats,
 } from "./purchasingTypes";
 
 const initialLoading: PurchasingLoadingState = {
@@ -24,9 +25,17 @@ const initialErrors: PurchasingErrorState = {
   cancel: null,
 };
 
+const initialStats: PurchaseOrderStats = {
+  totalPurchases: 0,
+  pendingCount: 0,
+  receivedCount: 0,
+  cancelledCount: 0,
+};
+
 const initialState: PurchasingState = {
   purchaseOrders: [],
   pagination: null,
+  stats: initialStats,
   loading: initialLoading,
   errors: initialErrors,
   successMessage: null,
@@ -65,14 +74,11 @@ const purchasingSlice = createSlice({
       action: PayloadAction<GetPurchaseOrdersResponse>,
     ) => {
       state.loading.fetch = false;
-      const payload = action.payload as any;
-      const list =
-        payload?.data ??
-        payload?.purchaseOrders ??
-        payload?.orders ??
-        (Array.isArray(payload) ? payload : []);
-      state.purchaseOrders = Array.isArray(list) ? list.filter(Boolean) : [];
-      state.pagination = action.payload?.pagination ?? null;
+      state.purchaseOrders = Array.isArray(action.payload.data)
+        ? action.payload.data.filter(Boolean)
+        : [];
+      state.pagination = action.payload.pagination ?? null;
+      state.stats = action.payload.stats ?? initialStats;
     },
     getPurchaseOrdersFailure: (state, action: PayloadAction<string>) => {
       setOperationFailure(state, "fetch", action.payload);

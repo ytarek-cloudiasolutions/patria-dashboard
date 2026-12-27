@@ -46,6 +46,8 @@ export interface NewSubscriptionFormData {
 }
 
 export interface ManageSubscriptionFormData {
+  customerId: string;
+  productId: string;
   status: SubscriptionStatus;
   frequency: SubscriptionFrequency;
   quantity: string;

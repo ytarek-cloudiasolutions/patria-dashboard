@@ -105,17 +105,19 @@ function* handleUpdateSubscription(
 function* handleDeleteSubscription(action: PayloadAction<{ id: string }>) {
   try {
     const { id } = action.payload;
-    const response: { message: string } = yield call(
+    const response: { subscription?: any; message?: string } = yield call(
       subscriptionApi.deleteSubscription,
       id,
     );
-    yield call(showSuccessToast, response.message || "Subscription deleted");
+    const message = response.message || "Subscription cancelled";
+    yield call(showSuccessToast, message);
     yield put(
       subscriptionActions.deleteSubscriptionSuccess({
         id,
-        message: response.message || "Subscription deleted",
+        message,
       }),
     );
+    yield put(subscriptionActions.getSubscriptionsRequest());
     yield put(subscriptionActions.getSubscriptionStatsRequest());
   } catch (error) {
     const errorMsg = getSubscriptionErrorMessage(error);
