@@ -4,6 +4,7 @@ import { useTranslation } from "@/shared/i18n/useTranslation";
 import OverviewCard from "@/shared/components/OverviewCard";
 import DefaultButton from "@/shared/components/DefaultButton";
 import { api } from "@/config/api";
+import { showErrorToast } from "@/shared/utils/toast";
 
 const TH = "px-4 py-3.5 text-[13px] font-semibold text-[#28293D] uppercase tracking-wide";
 const TD = "px-4 py-4 text-[14px] text-[#28293D]";
@@ -62,13 +63,16 @@ const DiscountsReportTab = ({
         setRows(data.discounts ?? []);
         setResponsibleGroups(data.responsibleGroups ?? []);
       })
-      .catch(() => {
+      .catch((error) => {
         setSummary(null);
         setRows([]);
         setResponsibleGroups([]);
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load discounts report"),
+        );
       })
       .finally(() => setLoading(false));
-  }, [fromDate, toDate]);
+  }, [fromDate, toDate, t]);
 
   const displayResponsibleGroups: ResponsibleGroup[] =
     responsibleGroups.length > 0
@@ -151,16 +155,7 @@ const DiscountsReportTab = ({
           {t("Deductions by responsible party")}
         </p>
         <div className="flex flex-col gap-4 w-full">
-          {(displayResponsibleGroups.length > 0
-            ? displayResponsibleGroups
-            : [
-                {
-                  name: t("Super Admin"),
-                  totalEgp: summary?.totalDeductionsEgp ?? 0,
-                  count: summary?.totalDeductions ?? 0,
-                },
-              ]
-          ).map((group) => (
+          {displayResponsibleGroups.map((group) => (
             <div
               key={group.name}
               className="flex flex-col gap-2 rounded-[16px] border border-[#E5E5E5] bg-[#FAFAF7] p-4 sm:p-5 w-full transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-xs"

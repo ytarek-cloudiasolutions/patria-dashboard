@@ -5,6 +5,7 @@ import { PERIOD_OPTIONS } from "../data";
 import { formatEgp } from "../utils";
 import ReportFilters from "./ReportFilters";
 import { api } from "@/config/api";
+import { showErrorToast } from "@/shared/utils/toast";
 
 import type { ExportPayload } from "./DailyReportTab";
 
@@ -31,8 +32,23 @@ const MostSellingTab = ({ onMenuOpenChange, onExportDataReady }: MostSellingTabP
     setLoading(true);
     const params: Record<string, string> = {};
     if (date) {
-      params.from = date;
-      params.to = date;
+      const anchor = new Date(`${date}T00:00:00`);
+      if (!Number.isNaN(anchor.getTime())) {
+        let from = new Date(anchor);
+        let to = new Date(anchor);
+        if (period === "weekly") {
+          from.setDate(anchor.getDate() - anchor.getDay());
+          to = new Date(from);
+          to.setDate(from.getDate() + 6);
+        } else if (period === "monthly") {
+          from = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+          to = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
+        }
+        const asDate = (value: Date) =>
+          `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+        params.from = asDate(from);
+        params.to = asDate(to);
+      }
     }
     api
       .get("/reports/overview", { params })
@@ -96,9 +112,12 @@ const MostSellingTab = ({ onMenuOpenChange, onExportDataReady }: MostSellingTabP
         }));
         setDailySales(sales.slice(-14));
       })
-      .catch(() => {
+      .catch((error: any) => {
         setTopProducts([]);
         setDailySales([]);
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load sales report"),
+        );
       })
       .finally(() => setLoading(false));
   }, [period, date]);

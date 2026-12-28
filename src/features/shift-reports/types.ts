@@ -66,7 +66,7 @@ export interface DailySale {
 // --- Shift reports ----------------------------------------------------------
 
 export interface ShiftRow {
-  id: number;
+  id: number | string;
   employee: string;
   role: string;
   shift: ShiftName | "-";
@@ -74,7 +74,7 @@ export interface ShiftRow {
   end: string;
   duration: string;
   orders: number;
-  revenue: number;
+  closingBalance?: number;
   discount?: number;
   status: ShiftStatus;
 }

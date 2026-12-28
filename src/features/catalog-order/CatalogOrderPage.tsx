@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { List } from "lucide-react";
 import HeaderLayout from "@/layouts/HeaderLayout";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
@@ -178,7 +179,7 @@ const CatalogOrderPage = () => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(ALL_CATEGORY_ID);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [isFetchingAllProducts, setIsFetchingAllProducts] = useState(false);
+  const [isFetchingAllProducts, setIsFetchingAllProducts] = useState(true);
   const [isFetchingCategoryProducts, setIsFetchingCategoryProducts] = useState(false);
   const isCategoryOrderDirty = useRef(false);
   const isProductOrderDirty = useRef(false);
@@ -344,6 +345,14 @@ const CatalogOrderPage = () => {
       setIsSaving(false);
     }
   };
+
+  if (isFetchingCategories || isFetchingAllProducts) {
+    return (
+      <div className="flex min-h-[60vh] w-full items-center justify-center animate-in fade-in-50 duration-300">
+        <List className="size-16 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <section className="w-full pb-10 animate-in fade-in-50 duration-300">

@@ -6,6 +6,7 @@ import { formatEgp } from "../utils";
 import StatCard from "./StatCard";
 import ReportFilters from "./ReportFilters";
 import { api } from "@/config/api";
+import { showErrorToast } from "@/shared/utils/toast";
 
 export interface ExportPayload {
   title: string;
@@ -97,9 +98,12 @@ const DailyReportTab = ({
         );
         setProducts(mapped);
       })
-      .catch(() => {
+      .catch((error: any) => {
         setSummary(null);
         setProducts([]);
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load daily report"),
+        );
       })
       .finally(() => {
         setLoading(false);

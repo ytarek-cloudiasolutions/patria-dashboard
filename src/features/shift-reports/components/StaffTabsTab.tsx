@@ -4,7 +4,7 @@ import { useTranslation } from "@/shared/i18n/useTranslation";
 import { Button } from "@/shared/components/ui/button";
 import DropdownSelect from "@/shared/components/DropdownSelect";
 import { api } from "@/config/api";
-import { MOCK_STAFF_TAB_USERS } from "../data";
+import { showErrorToast } from "@/shared/utils/toast";
 import type { StaffTabUser } from "../types";
 import { StaffTabStatementDialog } from "./StaffTabStatementDialog";
 import type { ExportPayload } from "./DailyReportTab";
@@ -23,7 +23,7 @@ export const StaffTabsTab = ({
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<TabFilter>("all");
-  const [users, setUsers] = useState<StaffTabUser[]>(MOCK_STAFF_TAB_USERS);
+  const [users, setUsers] = useState<StaffTabUser[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedUser, setSelectedUser] = useState<StaffTabUser | null>(null);
   const [isStatementOpen, setIsStatementOpen] = useState(false);
@@ -38,7 +38,7 @@ export const StaffTabsTab = ({
       .then((res) => {
         if (!isMounted) return;
         const rawAccounts: any[] = res.data?.accounts ?? res.data?.data?.accounts ?? [];
-        if (Array.isArray(rawAccounts) && rawAccounts.length > 0) {
+        if (Array.isArray(rawAccounts)) {
           const mappedUsers: StaffTabUser[] = rawAccounts.map((a: any) => {
             const pending = (a.pendingOrders || []).map((o: any) => ({
               id: o._id || o.orderId || String(Math.random()),
@@ -108,6 +108,12 @@ export const StaffTabsTab = ({
       })
       .catch((err) => {
         console.error("Failed to fetch employee accounts:", err);
+        if (isMounted) {
+          setUsers([]);
+          showErrorToast(
+            err?.response?.data?.message || t("Failed to load staff tabs"),
+          );
+        }
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -177,13 +183,6 @@ export const StaffTabsTab = ({
   const handleOpenStatement = (user: StaffTabUser) => {
     setSelectedUser(user);
     setIsStatementOpen(true);
-  };
-
-  const handleUpdateUser = (updatedUser: StaffTabUser) => {
-    setUsers((prev) =>
-      prev.map((u) => (u.id === updatedUser.id ? updatedUser : u))
-    );
-    setSelectedUser(updatedUser);
   };
 
   return (
@@ -307,7 +306,6 @@ export const StaffTabsTab = ({
         open={isStatementOpen}
         onOpenChange={setIsStatementOpen}
         user={selectedUser}
-        onUpdateUser={handleUpdateUser}
       />
     </div>
   );

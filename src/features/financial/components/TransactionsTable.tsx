@@ -32,6 +32,7 @@ const CATEGORY_STYLES: Record<TransactionCategory, string> = {
 const STATUS_STYLES: Record<TransactionStatus, string> = {
   Registered: "bg-[#E2F4ED] text-[#059B5A] border-[#059B5A]",
   Pending: "bg-[#FFF5DC] text-[#B56C00] border-[#B56C00]/40",
+  Failed: "bg-[#FFF0F0] text-[#C90000] border-[#C90000]/40",
 };
 
 const CategoryBadge = ({ category }: { category: TransactionCategory }) => {

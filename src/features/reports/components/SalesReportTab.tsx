@@ -4,6 +4,7 @@ import { useTranslation } from "@/shared/i18n/useTranslation";
 import OverviewCard from "@/shared/components/OverviewCard";
 import DefaultButton from "@/shared/components/DefaultButton";
 import { api } from "@/config/api";
+import { showErrorToast } from "@/shared/utils/toast";
 
 const TH = "px-4 py-3.5 text-[13px] font-semibold text-[#28293D] uppercase tracking-wide";
 const TD = "px-4 py-4 text-[14px] text-[#28293D]";
@@ -50,18 +51,21 @@ const SalesReportTab = ({ fromDate, toDate }: SalesReportTabProps) => {
         setSummary(data.summary ?? null);
         setRows(data.products ?? []);
       })
-      .catch(() => {
+      .catch((error) => {
         setSummary(null);
         setRows([]);
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load sales report"),
+        );
       })
       .finally(() => setLoading(false));
-  }, [fromDate, toDate]);
+  }, [fromDate, toDate, t]);
 
   const handleExportCSV = () => {
     if (rows.length === 0) return;
     const headers = [
       t("Product Name"),
-      t("Quality"),
+      t("Quantity"),
       t("Unit Price"),
       t("Cost Price"),
       t("Total Sales"),
@@ -156,7 +160,7 @@ const SalesReportTab = ({ fromDate, toDate }: SalesReportTabProps) => {
             <thead className="bg-[#F5F0EA]">
               <tr>
                 <th className={`${TH} text-left`}>{t("Product Name")}</th>
-                <th className={`${TH} text-center`}>{t("Quality")}</th>
+                <th className={`${TH} text-center`}>{t("Quantity")}</th>
                 <th className={`${TH} text-center`}>{t("Unit Price")}</th>
                 <th className={`${TH} text-center`}>{t("Cost Price")}</th>
                 <th className={`${TH} text-center`}>{t("Total Sales")}</th>

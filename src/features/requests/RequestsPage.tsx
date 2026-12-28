@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ShieldCheck } from "lucide-react";
 import HeaderLayout from "@/layouts/HeaderLayout";
 import DatePicker from "@/shared/components/DatePicker";
 import DropdownSelect from "@/shared/components/DropdownSelect";
@@ -24,6 +25,7 @@ const RequestsPage = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [requests, setRequests] = useState<ApprovalRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   const fetchRequests = useCallback(async () => {
@@ -43,6 +45,7 @@ const RequestsPage = () => {
       );
     } finally {
       setIsLoading(false);
+      setHasLoaded(true);
     }
   }, [t]);
 
@@ -117,6 +120,14 @@ const RequestsPage = () => {
         );
     }
   };
+
+  if (isLoading && !hasLoaded) {
+    return (
+      <div className="flex min-h-[60vh] w-full items-center justify-center animate-in fade-in-50 duration-300">
+        <ShieldCheck className="size-16 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="w-full animate-in fade-in-50 duration-300">

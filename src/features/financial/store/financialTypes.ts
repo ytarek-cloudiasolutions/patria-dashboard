@@ -4,7 +4,7 @@ export interface FinancialOverview {
   totalRevenue: number;
   totalExpenses: number;
   netProfit: number;
-  profitMargin: number;
+  profitMargin: string;
   totalInventoryValue?: number;
   lowStockItems?: number;
   outOfStock?: number;
@@ -14,10 +14,11 @@ export interface FinancialOverview {
 export interface Transaction {
   _id: string;
   type: TransactionType;
-  description: string;
+  statement: string;
   amount: number;
   date: string;
-  category?: string;
+  category: string;
+  isSalary?: boolean;
   reference?: string;
   createdAt?: string;
 }
@@ -29,12 +30,12 @@ export interface GetTransactionsResponse {
 }
 
 export interface CreateTransactionRequest {
-  type: "income" | "expense";
+  type: TransactionType;
   amount: number;
-  statement?: string;
-  description?: string;
-  category?: string;
-  date?: string;
+  statement: string;
+  category: string;
+  date: string;
+  isSalary?: boolean;
 }
 
 export interface CreateTransactionResponse {

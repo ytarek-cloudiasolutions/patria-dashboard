@@ -14,7 +14,8 @@ import DropdownSelect from "@/shared/components/DropdownSelect";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { CUSTOMER_CATEGORY_OPTIONS } from "../data";
-import { getProducts } from "@/features/products/api/productsApi";
+import { getAllProducts } from "@/features/products/api/productsApi";
+import { showErrorToast } from "@/shared/utils/toast";
 import type { PriceListFormData, PriceListProduct, WholesalePriceList } from "../types";
 
 const FORM_ID = "new-price-list-form";
@@ -23,7 +24,7 @@ interface NewPriceListDialogProps {
   open: boolean;
   list?: WholesalePriceList | null;
   onOpenChange: (open: boolean) => void;
-  onSave: (data: PriceListFormData) => void;
+  onSave: (data: PriceListFormData) => Promise<boolean>;
 }
 
 const NewPriceListDialog = ({
@@ -55,7 +56,7 @@ const NewPriceListDialog = ({
       setIsCategoryOpen(false);
       setSearch("");
       setError("");
-      getProducts({ limit: 200 })
+      getAllProducts({ limit: 200 })
         .then((res) => {
           const mappedProducts = (res.products || []).map((p) => ({
             id: p._id ?? p.id,
@@ -75,9 +76,14 @@ const NewPriceListDialog = ({
             );
           }
         })
-        .catch(() => setCatalog([]));
+        .catch((error) => {
+          setCatalog([]);
+          showErrorToast(
+            error?.response?.data?.message || t("Failed to load products"),
+          );
+        });
     }
-  }, [open, list]);
+  }, [open, list, t]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -104,14 +110,18 @@ const NewPriceListDialog = ({
   const removeProduct = (id: string) =>
     setAdded((prev) => prev.filter((p) => p.id !== id));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setError(t("Listing name is required"));
       return;
     }
-    onSave({ name: name.trim(), customerSegment: category, products: added });
-    onOpenChange(false);
+    const saved = await onSave({
+      name: name.trim(),
+      customerSegment: category,
+      products: added,
+    });
+    if (saved) onOpenChange(false);
   };
 
   return (
