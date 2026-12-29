@@ -3,6 +3,7 @@ import { Activity, Database, Globe, HardDrive, MessageCircle, RefreshCw, Bell } 
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { api } from "@/config/api";
+import { showErrorToast } from "@/shared/utils/toast";
 import SectionCard from "./SectionCard";
 
 interface SystemStatus {
@@ -70,9 +71,14 @@ const SystemSection = () => {
     api
       .get("/system/status")
       .then(({ data }) => setStatus(data))
-      .catch(() => setStatus(null))
+      .catch((error) => {
+        setStatus(null);
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load system status"),
+        );
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();

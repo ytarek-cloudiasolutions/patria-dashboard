@@ -9,12 +9,14 @@ interface AccountSettingsCardProps {
   form: AccountFormData;
   onChange: (key: keyof AccountFormData, value: string) => void;
   onSave: () => void;
+  isSaving?: boolean;
 }
 
 const AccountSettingsCard = ({
   form,
   onChange,
   onSave,
+  isSaving = false,
 }: AccountSettingsCardProps) => {
   const { t } = useTranslation();
   return (
@@ -58,24 +60,14 @@ const AccountSettingsCard = ({
             },
           }}
         />
-        <InputField
-          data={{
-            id: "account-address",
-            label: { htmlFor: "account-address", labelText: t("Shipment Address") },
-            placeholder: t("Address in details..."),
-            inputProps: {
-              value: form.shipmentAddress,
-              onChange: (e) => onChange("shipmentAddress", e.target.value),
-            },
-          }}
-        />
         <Button
           type="button"
           onClick={onSave}
+          disabled={isSaving}
           className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] text-[15px] font-semibold text-white sm:h-13 transition-all duration-200 hover:shadow-xs active:scale-[0.98]"
         >
           <Save className="size-4.5 transition-transform duration-200 group-hover:scale-110" />
-          {t("Save Changes")}
+          {isSaving ? t("Saving...") : t("Save Changes")}
         </Button>
       </CardContent>
     </Card>

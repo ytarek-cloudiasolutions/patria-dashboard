@@ -49,9 +49,9 @@ export const mapUserAccount = (u: any): UserAccount => {
     email: u.email || "",
     phone: u.phone || "",
     role,
-    // Empty/unset on the backend means "never customized" — fall back to
-    // the role's default set rather than showing nothing.
-    pages: pages.length > 0 ? pages : ROLE_DEFAULT_PAGES[role],
+    // An explicitly saved empty array means no page access. Only missing or
+    // malformed `pages` data falls back to the role defaults.
+    pages: Array.isArray(u.pages) ? pages : ROLE_DEFAULT_PAGES[role],
     backupWarehouseId: u.backupWarehouseId?._id || u.backupWarehouseId || "",
     virtualShift: u.virtualShift || "none",
     _type: u._type || "staff",

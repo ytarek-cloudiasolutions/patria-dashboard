@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Ban, LogOut, Mail, Tablet } from "lucide-react";
+import { Ban, Loader2, LogOut, Mail, Tablet } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,7 @@ import {
 } from "@/shared/components/ui/table";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { cn } from "@/lib/utils";
+import { showErrorToast } from "@/shared/utils/toast";
 import userApi from "../api/userApi";
 import type { AppUser, AppUserOrder, AppUserOrderStatus } from "../types";
 
@@ -64,13 +65,16 @@ const AppUserDetailsDialog = ({
 }: AppUserDetailsDialogProps) => {
   const { t } = useTranslation();
   const [orders, setOrders] = useState<AppUserOrder[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
 
   useEffect(() => {
     if (!user) {
       setOrders([]);
+      setOrdersLoading(false);
       return;
     }
     let cancelled = false;
+    setOrdersLoading(true);
     userApi.getOrdersByCustomer(user.id).then((raw) => {
       if (cancelled) return;
       setOrders(
@@ -86,11 +90,19 @@ const AppUserDetailsDialog = ({
           };
         }),
       );
+    }).catch((error: any) => {
+      if (cancelled) return;
+      setOrders([]);
+      showErrorToast(
+        error?.response?.data?.message || t("Failed to load customer orders"),
+      );
+    }).finally(() => {
+      if (!cancelled) setOrdersLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, t]);
 
   if (!user) return null;
 
@@ -243,7 +255,11 @@ const AppUserDetailsDialog = ({
                         colSpan={5}
                         className="py-8 text-center text-[13px] text-[#8B8B8B] animate-in fade-in-50 duration-200"
                       >
-                        {t("No orders found.")}
+                        {ordersLoading ? (
+                          <Loader2 className="mx-auto size-5 animate-spin text-primary" />
+                        ) : (
+                          t("No orders found.")
+                        )}
                       </TableCell>
                     </TableRow>
                   )}

@@ -6,7 +6,7 @@ export type OrderStatus =
   | "Cancelled";
 
 export interface OrderReport {
-  id: number;
+  id: string | number;
   orderNo: string;
   customer: string;
   date: string;
@@ -18,7 +18,6 @@ export interface AccountFormData {
   fullName: string;
   email: string;
   phone: string;
-  shipmentAddress: string;
 }
 
 export interface AccountDateRange {

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Trash2 } from "lucide-react";
 
 import {
@@ -13,7 +14,7 @@ import { useTranslation } from "@/shared/i18n/useTranslation";
 interface DeleteShiftDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: () => void;
+  onConfirm: () => Promise<boolean>;
 }
 
 const DeleteShiftDialog = ({
@@ -22,6 +23,18 @@ const DeleteShiftDialog = ({
   onConfirm,
 }: DeleteShiftDialogProps) => {
   const { t } = useTranslation();
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleConfirm = async () => {
+    if (isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const deleted = await onConfirm();
+      if (deleted) onOpenChange(false);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -44,7 +57,7 @@ const DeleteShiftDialog = ({
             </h1>
             <p className="text-[13px] text-[#8B8B8B] sm:text-[14px]">
               {t(
-                "This will remove the shift. Any upcoming scheduled work for this shift will be cancelled.",
+                "This will remove the shift template.",
               )}
             </p>
           </div>
@@ -64,10 +77,11 @@ const DeleteShiftDialog = ({
             />
             <DefaultButton
               data={{
-                buttonText: t("Delete Shift"),
+                buttonText: isDeleting ? t("Deleting...") : t("Delete Shift"),
                 type: "button",
+                disabled: isDeleting,
                 className: "w-full sm:w-auto bg-[#C90000] transition-all duration-200 hover:shadow-xs active:scale-[0.98]",
-                onClick: onConfirm,
+                onClick: handleConfirm,
               }}
             />
           </div>

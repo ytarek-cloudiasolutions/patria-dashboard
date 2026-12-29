@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { getCategories } from "@/features/categories/api/categoriesApi";
 import { useTranslation } from "@/shared/i18n/useTranslation";
+import { showErrorToast } from "@/shared/utils/toast";
 
 interface CategoryInterestChipsProps {
   selectedInterests: string[]; // Category ids
@@ -20,8 +21,8 @@ export const CategoryInterestChips = ({
   useEffect(() => {
     getCategories()
       .then((data) => setCategories(data.map((c) => ({ id: c._id, name: c.name }))))
-      .catch((err) => console.error("Failed to load categories for interests filter:", err));
-  }, []);
+      .catch(() => showErrorToast(t("Failed to load categories")));
+  }, [t]);
 
   return (
     <div className={cn("w-full flex flex-col gap-2.5", className)}>

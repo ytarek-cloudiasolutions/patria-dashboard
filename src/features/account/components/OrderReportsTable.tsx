@@ -58,6 +58,14 @@ const OrderReportsTable = ({
   onPageChange,
 }: OrderReportsTableProps) => {
   const { t } = useTranslation();
+  const pageItems: Array<number | "ellipsis"> =
+    totalPages <= 5
+      ? Array.from({ length: totalPages }, (_, index) => index + 1)
+      : currentPage <= 3
+        ? [1, 2, 3, "ellipsis", totalPages]
+        : currentPage >= totalPages - 2
+          ? [1, "ellipsis", totalPages - 2, totalPages - 1, totalPages]
+          : [1, "ellipsis", currentPage, "ellipsis", totalPages];
   return (
     <div className="group/table overflow-hidden rounded-[16px] border border-[#E5E5E5] bg-white transition-shadow duration-200 hover:shadow-sm">
       {/* Applications + download bar */}
@@ -159,21 +167,33 @@ const OrderReportsTable = ({
           >
             &lt;
           </button>
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => onPageChange(p)}
-              className={cn(
-                "flex size-9 items-center justify-center rounded-[8px] text-[14px] font-semibold transition-all duration-150 cursor-pointer",
-                p === currentPage
-                  ? "bg-primary text-white shadow-2xs"
-                  : "border border-[#E5E5E5] bg-white text-[#28293D] hover:bg-[#F5F0EA]"
-              )}
-            >
-              {p}
-            </button>
-          ))}
+          {pageItems.map((item, index) =>
+            item === "ellipsis" ? (
+              <span
+                key={`ellipsis-${index}`}
+                aria-hidden="true"
+                className="flex size-9 items-center justify-center text-sm text-[#8B8B8B]"
+              >
+                …
+              </span>
+            ) : (
+              <button
+                key={item}
+                type="button"
+                aria-label={`${t("Page")} ${item}`}
+                aria-current={item === currentPage ? "page" : undefined}
+                onClick={() => onPageChange(item)}
+                className={cn(
+                  "flex size-9 shrink-0 items-center justify-center rounded-[8px] text-[14px] font-semibold transition-all duration-150 cursor-pointer",
+                  item === currentPage
+                    ? "bg-primary text-white shadow-2xs"
+                    : "border border-[#E5E5E5] bg-white text-[#28293D] hover:bg-[#F5F0EA]",
+                )}
+              >
+                {item}
+              </button>
+            ),
+          )}
           <button
             type="button"
             disabled={currentPage === totalPages}

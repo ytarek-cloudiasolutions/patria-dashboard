@@ -40,9 +40,15 @@ export const AppNotificationsTab = () => {
     marketingApi
       .getAudienceSegments({ gender: toBackendGender(criteria.gender), interests: criteria.interests })
       .then((counts) => { if (!cancelled) setSegmentCounts(counts); })
-      .catch((err) => console.error("Failed to load audience segment counts:", err));
+      .catch((err) => {
+        if (!cancelled) {
+          showErrorToast(
+            getMarketingErrorMessage(err, t("Failed to load audience segments")),
+          );
+        }
+      });
     return () => { cancelled = true; };
-  }, [criteria.gender, criteria.interests]);
+  }, [criteria.gender, criteria.interests, t]);
 
   const targetCount = segmentCounts?.[criteria.segment];
 

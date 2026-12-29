@@ -3,6 +3,7 @@ import HeaderLayout from "@/layouts/HeaderLayout";
 import { Badge } from "@/shared/components/ui/badge";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { api } from "@/config/api";
+import { showErrorToast } from "@/shared/utils/toast";
 
 import ConnectionStatusCard from "./components/ConnectionStatusCard";
 import GatewaySecurityCard from "./components/GatewaySecurityCard";
@@ -13,6 +14,14 @@ import TechnicalPerformanceCard from "./components/TechnicalPerformanceCard";
 import { LINK_STEPS } from "./data";
 import type { GatewayConnectionStatus, PerformanceMetric } from "./types";
 
+interface GatewayStatusResponse {
+  status: GatewayConnectionStatus;
+  connectedAt: string | null;
+  avgLatencyMs: number | null;
+  messagesSent: number;
+  messagesFailed: number;
+}
+
 const WhatsAppGatewayPage = () => {
   const { t } = useTranslation();
   const [status, setStatus] = useState<GatewayConnectionStatus>("disconnected");
@@ -22,21 +31,29 @@ const WhatsAppGatewayPage = () => {
 
   useEffect(() => {
     api
-      .get("/whatsapp/status")
+      .get<GatewayStatusResponse>("/whatsapp/status")
       .then((res) => {
-        const s = res.data?.status ?? res.data?.state ?? "";
-        const connected = s === "connected" || s === "CONNECTED";
-        setStatus(connected ? "connected" : "disconnected");
+        const data = res.data;
+        const nextStatus: GatewayConnectionStatus = [
+          "disconnected",
+          "loading",
+          "qr_ready",
+          "connected",
+        ].includes(data.status)
+          ? data.status
+          : "disconnected";
+        const connected = nextStatus === "connected";
+        setStatus(nextStatus);
         setConnectedSince(
-          connected && res.data?.connectedAt
-            ? new Date(res.data.connectedAt).toLocaleString()
+          connected && data.connectedAt
+            ? new Date(data.connectedAt).toLocaleString()
             : null,
         );
         setMetrics([
           {
             id: "response-time",
             label: "Avg. Response Time",
-            value: res.data?.avgLatencyMs != null ? `${res.data.avgLatencyMs}ms` : t("No data yet"),
+            value: data.avgLatencyMs != null ? `${data.avgLatencyMs}ms` : t("No data yet"),
             tone: "neutral",
           },
           {
@@ -48,15 +65,15 @@ const WhatsAppGatewayPage = () => {
           {
             id: "messages",
             label: "Messages Sent / Failed",
-            value: `${res.data?.messagesSent ?? 0} / ${res.data?.messagesFailed ?? 0}`,
+            value: `${data.messagesSent} / ${data.messagesFailed}`,
             tone: "highlight",
           },
         ]);
       })
       .catch(() => {
-        setStatus("disconnected");
         setConnectedSince(null);
         setMetrics([]);
+        showErrorToast(t("Failed to load WhatsApp connection status"));
       });
   }, [t]);
 
@@ -71,10 +88,18 @@ const WhatsAppGatewayPage = () => {
           className={`h-7 gap-1.5 rounded-[30px] border px-3 py-0 text-[12px] font-semibold transition-all duration-300 hover:scale-105 ${
             isConnected
               ? "border-[#059B5A] bg-[#E2F4ED] text-[#059B5A]"
-              : "border-[#C90000] bg-[#FFF0F0] text-[#C90000]"
+              : status === "loading" || status === "qr_ready"
+                ? "border-[#D97706] bg-[#FEF3C7] text-[#B45309]"
+                : "border-[#C90000] bg-[#FFF0F0] text-[#C90000]"
           }`}
         >
-          {isConnected ? t("Connected") : t("Disconnected")}
+          {isConnected
+            ? t("Connected")
+            : status === "loading"
+              ? t("Connecting")
+              : status === "qr_ready"
+                ? t("QR Ready")
+                : t("Disconnected")}
         </Badge>
       </div>
 
@@ -82,8 +107,7 @@ const WhatsAppGatewayPage = () => {
         <div className="flex flex-col gap-4 lg:col-span-2">
           <ConnectionStatusCard
             status={status}
-            onDisconnect={() => setStatus("disconnected")}
-            onConnect={() => setStatus("connected")}
+            onStatusChange={setStatus}
             className="flex-1"
           />
           <TechnicalPerformanceCard metrics={metrics} />

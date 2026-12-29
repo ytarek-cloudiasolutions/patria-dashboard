@@ -4,7 +4,6 @@ export const DEFAULT_ACCOUNT: AccountFormData = {
   fullName: "Super Admin",
   email: "admin@er.com",
   phone: "",
-  shipmentAddress: "",
 };
 
 export const ORDER_REPORTS: OrderReport[] = [

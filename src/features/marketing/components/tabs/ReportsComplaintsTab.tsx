@@ -19,23 +19,91 @@ import {
   TOP_DELIVERY_ZONES,
 } from "../../data";
 import complaintsApi, { type Complaint, type ComplaintStats } from "../../api/complaintsApi";
+import { getMarketingErrorMessage } from "../../api/marketingApi";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/shared/i18n/useTranslation";
+import { showErrorToast } from "@/shared/utils/toast";
+
+const toDateInputValue = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const getPresetRange = (value: string, today = new Date()) => {
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const start = new Date(end);
+
+  if (value === "yesterday") {
+    start.setDate(start.getDate() - 1);
+    end.setDate(end.getDate() - 1);
+  } else if (value === "last_7_days") {
+    start.setDate(start.getDate() - 6);
+  } else if (value === "last_30_days") {
+    start.setDate(start.getDate() - 29);
+  } else if (value === "this_month") {
+    start.setDate(1);
+  }
+
+  return { from: toDateInputValue(start), to: toDateInputValue(end) };
+};
 
 export const ReportsComplaintsTab = () => {
   const { t } = useTranslation();
 
-  const [fromDate, setFromDate] = useState("2026-06-06");
-  const [toDate, setToDate] = useState("2026-06-07");
+  const initialRange = getPresetRange("today");
+  const [fromDate, setFromDate] = useState(initialRange.from);
+  const [toDate, setToDate] = useState(initialRange.to);
   const [preset, setPreset] = useState("today");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [complaintStats, setComplaintStats] = useState<ComplaintStats>();
 
   useEffect(() => {
-    complaintsApi.getComplaints().then(setComplaints).catch((err) => console.error("Failed to load complaints:", err));
-    complaintsApi.getComplaintStats().then(setComplaintStats).catch((err) => console.error("Failed to load complaint stats:", err));
-  }, []);
+    let cancelled = false;
+    complaintsApi
+      .getComplaints({ from: fromDate, to: toDate })
+      .then((result) => {
+        if (!cancelled) setComplaints(result);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          showErrorToast(
+            getMarketingErrorMessage(err, t("Failed to load complaints")),
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fromDate, toDate, t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    complaintsApi
+      .getComplaintStats()
+      .then((result) => {
+        if (!cancelled) setComplaintStats(result);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          showErrorToast(
+            getMarketingErrorMessage(err, t("Failed to load complaint stats")),
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
+
+  const handlePresetChange = (value: string) => {
+    setPreset(value);
+    const range = getPresetRange(value);
+    setFromDate(range.from);
+    setToDate(range.to);
+  };
 
   const kpis = { ...INITIAL_MARKETING_KPIS, complaintsCount: complaintStats?.total ?? INITIAL_MARKETING_KPIS.complaintsCount };
   const dailyStats = DAILY_ORDERS_STATS;
@@ -67,7 +135,10 @@ export const ReportsComplaintsTab = () => {
             </label>
             <DatePicker
               value={fromDate}
-              onChange={setFromDate}
+              onChange={(date) => {
+                setFromDate(date);
+                setPreset("");
+              }}
               className="w-full"
               placeholder="dd/MM/YYYY"
               popoverPlacement="bottom-right"
@@ -82,7 +153,10 @@ export const ReportsComplaintsTab = () => {
             </label>
             <DatePicker
               value={toDate}
-              onChange={setToDate}
+              onChange={(date) => {
+                setToDate(date);
+                setPreset("");
+              }}
               className="w-full"
               placeholder="dd/MM/YYYY"
               minDate={fromDate || undefined}
@@ -96,7 +170,7 @@ export const ReportsComplaintsTab = () => {
             <DropdownSelect
               options={periodOptions}
               selected={preset}
-              onSelect={setPreset}
+              onSelect={handlePresetChange}
               onOpenChange={setIsDropdownOpen}
               align="end"
               className="md:w-full"

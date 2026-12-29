@@ -21,7 +21,7 @@ interface NewShiftDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingShift?: Shift;
-  onSave: (data: ShiftFormData, id?: string) => void;
+  onSave: (data: ShiftFormData, id?: string) => Promise<boolean>;
 }
 
 const DEFAULT_START = "08:00 AM";
@@ -40,6 +40,7 @@ const NewShiftDialog = ({
   const [color, setColor] = useState(SHIFT_COLORS[0]);
   const [description, setDescription] = useState("");
   const [isNameOpen, setIsNameOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -68,19 +69,24 @@ const NewShiftDialog = ({
   const canSave =
     name.trim().length > 0 && startTime.length > 0 && endTime.length > 0;
 
-  const handleSave = () => {
-    if (!canSave) return;
-    onSave(
-      {
-        name: name.trim(),
-        startTime,
-        endTime,
-        color,
-        description: description.trim(),
-      },
-      editingShift?.id,
-    );
-    onOpenChange(false);
+  const handleSave = async () => {
+    if (!canSave || isSaving) return;
+    setIsSaving(true);
+    try {
+      const saved = await onSave(
+        {
+          name: name.trim(),
+          startTime,
+          endTime,
+          color,
+          description: description.trim(),
+        },
+        editingShift?.id,
+      );
+      if (saved) onOpenChange(false);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -190,10 +196,14 @@ const NewShiftDialog = ({
               <Button
                 type="button"
                 onClick={handleSave}
-                disabled={!canSave}
+                disabled={!canSave || isSaving}
                 className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-[5px] px-4 text-sm font-semibold text-white transition-all duration-200 hover:shadow-xs active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:h-14 sm:gap-3 sm:px-7.5 sm:text-[16px]"
               >
-                {editingShift ? t("Update Shift") : t("Add New Shift")}
+                {isSaving
+                  ? t("Saving...")
+                  : editingShift
+                    ? t("Update Shift")
+                    : t("Add New Shift")}
               </Button>
             </div>
           </div>

@@ -13,6 +13,39 @@ export const getUsers = async (params?: { page?: number; limit?: number }) => {
   return response.data;
 };
 
+export const getAllUsers = async (
+  params?: { limit?: number },
+): Promise<GetUsersResponse> => {
+  const limit = params?.limit ?? 100;
+  const firstPage = await getUsers({ page: 1, limit });
+  if (!Array.isArray(firstPage.data)) {
+    throw new Error("Users response did not contain a data list");
+  }
+
+  const users = [...firstPage.data];
+  const totalPages = Math.max(1, Number(firstPage.pagination?.totalPages) || 1);
+  for (let page = 2; page <= totalPages; page += 1) {
+    const response = await getUsers({ page, limit });
+    if (!Array.isArray(response.data)) {
+      throw new Error(`Users response for page ${page} was invalid`);
+    }
+    users.push(...response.data);
+  }
+
+  const total = Number(firstPage.pagination?.total) || users.length;
+  return {
+    data: users,
+    pagination: {
+      total,
+      page: 1,
+      limit: users.length,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPrevPage: false,
+    },
+  };
+};
+
 export const createUser = async (data: CreateUserRequest) => {
   const response = await api.post<{ user: any }>(
     USER_ENDPOINTS.USERS,
@@ -57,6 +90,7 @@ export const getOrdersByCustomer = async (
 
 export const userApi = {
   getUsers,
+  getAllUsers,
   createUser,
   updateUser,
   deleteUser,

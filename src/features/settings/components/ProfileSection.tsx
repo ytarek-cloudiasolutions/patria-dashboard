@@ -23,6 +23,7 @@ const ProfileSection = ({ onSaved }: ProfileSectionProps) => {
   const [form, setForm] = useState<ProfileFormData>(EMPTY);
   const [userId, setUserId] = useState<string | null>(null);
   const [role, setRole] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   // Was hardcoded to "Super Admin" / "admin@erb.com" for every user —
@@ -39,20 +40,28 @@ const ProfileSection = ({ onSaved }: ProfileSectionProps) => {
           phone: data.phone ?? "",
         });
       })
-      .catch(() => {});
-  }, []);
+      .catch((error) => {
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load profile"),
+        );
+      })
+      .finally(() => setIsLoading(false));
+  }, [t]);
 
   const set = (key: keyof ProfileFormData, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const handleSave = async () => {
-    if (!userId) return;
+    if (!userId) {
+      showErrorToast(t("Account details are not available yet"));
+      return;
+    }
     setIsSaving(true);
     try {
       await api.put(`/users/${userId}`, {
         name: form.displayName,
         email: form.email,
-        phone: form.phone || undefined,
+        phone: form.phone.trim() || null,
       });
       showSuccessToast(t("Profile updated successfully"));
       onSaved?.({ name: form.displayName, role });
@@ -111,7 +120,7 @@ const ProfileSection = ({ onSaved }: ProfileSectionProps) => {
             data={{
               buttonText: isSaving ? t("Saving...") : t("Save changes"),
               onClick: handleSave,
-              disabled: isSaving,
+              disabled: isSaving || isLoading || !userId,
               className: "transition-all duration-200 hover:shadow-xs active:scale-[0.98]",
             }}
           />

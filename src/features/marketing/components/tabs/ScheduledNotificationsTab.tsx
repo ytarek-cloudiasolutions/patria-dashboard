@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Clock, Eye, Loader2, Tablet, Trash2 } from "lucide-react";
+import { Clock, Eye, Tablet, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AudienceSegmentCards } from "../common/AudienceSegmentCards";
 import { GenderSelector } from "../common/GenderSelector";
@@ -78,7 +78,6 @@ export const ScheduledNotificationsTab = () => {
   const [campaigns, setCampaigns] = useState<MarketingCampaign[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [detailsCampaign, setDetailsCampaign] =
     useState<MarketingCampaign | null>(null);
 
@@ -87,9 +86,15 @@ export const ScheduledNotificationsTab = () => {
     marketingApi
       .getAudienceSegments({ gender: toBackendGender(criteria.gender), interests: criteria.interests })
       .then((counts) => { if (!cancelled) setSegmentCounts(counts); })
-      .catch((err) => console.error("Failed to load audience segment counts:", err));
+      .catch((err) => {
+        if (!cancelled) {
+          showErrorToast(
+            getMarketingErrorMessage(err, t("Failed to load audience segments")),
+          );
+        }
+      });
     return () => { cancelled = true; };
-  }, [criteria.gender, criteria.interests]);
+  }, [criteria.gender, criteria.interests, t]);
 
   const targetCount = segmentCounts?.[criteria.segment];
 
@@ -179,18 +184,9 @@ export const ScheduledNotificationsTab = () => {
     }
   };
 
-  const handleViewDetails = async (id: string) => {
+  const handleViewDetails = (campaign: MarketingCampaign) => {
     setIsDetailsOpen(true);
-    setIsLoadingDetails(true);
-    setDetailsCampaign(null);
-    try {
-      setDetailsCampaign(await marketingApi.getCampaignDetails(id));
-    } catch (err: unknown) {
-      showErrorToast(getMarketingErrorMessage(err, t("Failed to load campaign details")));
-      setIsDetailsOpen(false);
-    } finally {
-      setIsLoadingDetails(false);
-    }
+    setDetailsCampaign(campaign);
   };
 
   return (
@@ -266,7 +262,7 @@ export const ScheduledNotificationsTab = () => {
                   <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => handleViewDetails(c._id)}
+                      onClick={() => handleViewDetails(c)}
                       className="rounded-md p-2 text-[#595959] hover:bg-[#F5F0EA] hover:text-[#8F6900] transition-colors cursor-pointer"
                       aria-label={t("View campaign details")}
                     >
@@ -417,11 +413,7 @@ export const ScheduledNotificationsTab = () => {
       <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
           <DialogTitle>{t("Campaign details")}</DialogTitle>
-          {isLoadingDetails ? (
-            <div className="flex h-40 items-center justify-center">
-              <Loader2 className="size-8 animate-spin text-primary" />
-            </div>
-          ) : detailsCampaign ? (
+          {detailsCampaign ? (
             <div className="flex flex-col gap-4">
               <div>
                 <p className="text-sm font-semibold text-[#1A1A1A]">

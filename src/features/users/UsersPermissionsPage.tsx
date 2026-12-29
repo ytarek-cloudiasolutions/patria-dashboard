@@ -22,6 +22,7 @@ import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
 import {
   APP_USER_STATUS_FILTER,
   ROLE_FILTER_OPTIONS,
+  ROLE_DEFAULT_PAGES,
 } from "./data";
 import { useUsers } from "./hooks/useUsers";
 import type {
@@ -81,7 +82,7 @@ const UsersPermissionsPage = () => {
 
   // Fetch lists on mount
   useEffect(() => {
-    getUsersList({ limit: 500 });
+    getUsersList({ limit: 100 });
   }, [getUsersList]);
 
   // App users tab
@@ -106,7 +107,10 @@ const UsersPermissionsPage = () => {
       name: c.name,
       email: c.email,
       phone: c.phone || "—",
-      status: blockedCustomerIds.has(c.id) ? "Blocked" : "Active",
+      status:
+        blockedCustomerIds.has(c.id) || c.isActive === false
+          ? "Blocked"
+          : "Active",
       totalOrders: c.totalOrders || 0,
       purchasesValue: c.totalPurchases || c.lifetimeValue || 0,
       orders: [],
@@ -168,6 +172,8 @@ const UsersPermissionsPage = () => {
       email: data.email.trim(),
       password: data.password.trim(),
       role,
+      pages: ROLE_DEFAULT_PAGES[role],
+      virtualShift: data.virtualShift === "none" ? null : data.virtualShift,
       // Was silently dropped before — the backend had no phone field on
       // createUserSchema either (now added), so it never persisted.
       phone: data.phone?.trim() || undefined,

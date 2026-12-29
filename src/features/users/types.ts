@@ -59,7 +59,6 @@ export interface UserFormData {
   password: string;
   role: UserRole | "";
   virtualShift: string;
-  posPermissions?: string[];
 }
 
 export interface UserOverviewCounts {

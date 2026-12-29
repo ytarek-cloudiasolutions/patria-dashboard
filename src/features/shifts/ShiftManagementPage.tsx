@@ -38,14 +38,24 @@ const ShiftManagementPage = () => {
     setIsDialogOpen(true);
   };
 
-  const handleSave = (data: ShiftFormData, id?: string) => {
-    saveShift(data, id).catch(() => {});
+  const handleSave = async (data: ShiftFormData, id?: string) => {
+    try {
+      await saveShift(data, id);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
-  const handleConfirmDelete = () => {
-    if (!deletingShift) return;
-    removeShift(deletingShift.id).catch(() => {});
-    setDeletingShift(null);
+  const handleConfirmDelete = async () => {
+    if (!deletingShift) return false;
+    try {
+      await removeShift(deletingShift.id);
+      setDeletingShift(null);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   if (!hasLoaded) {

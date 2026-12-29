@@ -24,6 +24,7 @@ const NotificationsSection = () => {
     INITIAL_NOTIFICATIONS,
   );
   const [userId, setUserId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   // Toggles operated on local state only before, with no backend field to
@@ -40,8 +41,13 @@ const NotificationsSection = () => {
           );
         }
       })
-      .catch(() => {});
-  }, []);
+      .catch((error) => {
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load notification preferences"),
+        );
+      })
+      .finally(() => setIsLoading(false));
+  }, [t]);
 
   const toggle = (id: string) =>
     setSettings((prev) =>
@@ -49,7 +55,10 @@ const NotificationsSection = () => {
     );
 
   const handleSave = async () => {
-    if (!userId) return;
+    if (!userId) {
+      showErrorToast(t("Account details are not available yet"));
+      return;
+    }
     setIsSaving(true);
     try {
       const notificationPreferences = Object.fromEntries(
@@ -104,7 +113,7 @@ const NotificationsSection = () => {
             data={{
               buttonText: isSaving ? t("Saving...") : t("Save changes"),
               onClick: handleSave,
-              disabled: isSaving,
+              disabled: isSaving || isLoading || !userId,
               className: "transition-all duration-200 hover:shadow-xs active:scale-[0.98]",
             }}
           />

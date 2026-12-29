@@ -67,36 +67,50 @@ const MyAccountPage = () => {
           fullName: data.name ?? "",
           email: data.email ?? "",
           phone: data.phone ?? "",
-          shipmentAddress: "",
         });
       })
-      .catch(() => {})
+      .catch((error) => {
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load account details"),
+        );
+      })
       .finally(() => setProfileLoaded(true));
-  }, []);
+  }, [t]);
 
   // Fetch orders for the stats table
   useEffect(() => {
     const params: Record<string, string> = { limit: "20", page: String(currentPage) };
-    if (dateRange.from) params.from = dateRange.from;
-    if (dateRange.to) params.to = dateRange.to;
+    if (dateRange.from) {
+      params.from = new Date(`${dateRange.from}T00:00:00`).toISOString();
+    }
+    if (dateRange.to) {
+      params.to = new Date(`${dateRange.to}T23:59:59.999`).toISOString();
+    }
+    let cancelled = false;
     api
       .get("/orders", { params })
       .then((res) => {
-        const raw: any[] = res.data?.data ?? res.data?.orders ?? [];
+        if (cancelled) return;
+        const raw: any[] = Array.isArray(res.data?.data) ? res.data.data : [];
         const pagination = res.data?.pagination;
         setTotalOrders(pagination?.total ?? raw.length);
-        setTotalPages(pagination?.totalPages ?? 1);
+        const reportedTotalPages = Number(pagination?.totalPages);
+        const nextTotalPages = Number.isInteger(reportedTotalPages)
+          ? Math.max(1, reportedTotalPages)
+          : 1;
+        setTotalPages(nextTotalPages);
+        if (currentPage > nextTotalPages) setCurrentPage(nextTotalPages);
         // Server-computed sum across every order matching the date filter —
         // summing just this page's `raw` would only reflect the current 20
         // rows, which barely changes as the range widens (see backend fix).
-        setTotalRevenue(pagination?.totalRevenue ?? raw.reduce((sum: number, o: any) => sum + (o.total ?? 0), 0));
+        setTotalRevenue(Number(pagination?.totalRevenue) || 0);
         const mapped: OrderReport[] = raw.map((o: any, idx: number) => {
           const name =
             typeof o.customer === "string"
               ? o.customer
               : o.customer?.name ?? "Walk-in";
           return {
-            id: idx + 1,
+            id: String(o._id ?? `${currentPage}-${idx}`),
             orderNo: o.orderId ? `#${o.orderId}` : `#${o._id?.slice(-6).toUpperCase()}`,
             customer: name,
             date: o.createdAt
@@ -108,21 +122,38 @@ const MyAccountPage = () => {
         });
         setOrderReports(mapped);
       })
-      .catch(() => {})
-      .finally(() => setOrdersLoaded(true));
-  }, [dateRange, currentPage]);
+      .catch((error) => {
+        if (!cancelled) {
+          setOrderReports([]);
+          setTotalOrders(0);
+          setTotalRevenue(0);
+          showErrorToast(
+            error?.response?.data?.message || t("Failed to load order reports"),
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setOrdersLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dateRange, currentPage, t]);
 
   const handleChange = (key: keyof AccountFormData, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const handleSave = async () => {
-    if (!userId) return;
+    if (!userId) {
+      showErrorToast(t("Account details are not available yet"));
+      return;
+    }
     setIsSaving(true);
     try {
-      await api.put(`/users/${userId}`, {
+      await api.put(`/users/${encodeURIComponent(userId)}`, {
         name: form.fullName,
         email: form.email,
-        phone: form.phone || undefined,
+        phone: form.phone.trim() || null,
       });
       showSuccessToast(t("Profile updated successfully"));
     } catch (err: unknown) {
@@ -200,7 +231,8 @@ const MyAccountPage = () => {
         <AccountSettingsCard
           form={form}
           onChange={handleChange}
-          onSave={handleSave as any}
+          onSave={handleSave}
+          isSaving={isSaving}
         />
 
         <div className="flex w-full min-w-0 flex-col gap-4">

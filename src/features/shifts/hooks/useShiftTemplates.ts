@@ -37,6 +37,9 @@ export const useShiftTemplates = () => {
     try {
       const templates = await shiftTemplatesApi.getShiftTemplates();
       setShifts(templates.map(toShift));
+    } catch (error) {
+      setShifts([]);
+      showErrorToast(getErrorMessage(error));
     } finally {
       setIsLoading(false);
     }

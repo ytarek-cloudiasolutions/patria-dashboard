@@ -75,9 +75,15 @@ export const WhatsAppCampaignTab = () => {
     marketingApi
       .getAudienceSegments({ gender: toBackendGender(criteria.gender), interests: criteria.interests })
       .then((counts) => { if (!cancelled) setSegmentCounts(counts); })
-      .catch((err) => console.error("Failed to load audience segment counts:", err));
+      .catch((err) => {
+        if (!cancelled) {
+          showErrorToast(
+            getMarketingErrorMessage(err, t("Failed to load audience segments")),
+          );
+        }
+      });
     return () => { cancelled = true; };
-  }, [mode, criteria.gender, criteria.interests]);
+  }, [mode, criteria.gender, criteria.interests, t]);
 
   const targetCount = segmentCounts?.[criteria.segment];
 

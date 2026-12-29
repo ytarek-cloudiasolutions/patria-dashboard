@@ -44,8 +44,8 @@ const SettingsPage = () => {
       .get("/users", { params: { limit: 50, page: teamPage } })
       .then((res) => {
         const raw: any[] = res.data?.data ?? res.data?.users ?? [];
-        const mapped: TeamMember[] = raw.map((u, idx) => ({
-          id: u._id ?? idx,
+        const mapped: TeamMember[] = raw.filter((u) => typeof u?._id === "string").map((u) => ({
+          id: u._id,
           name: u.name ?? u.username ?? "—",
           roleLabel: mapRole(u.role),
           email: u.email ?? "—",
@@ -57,8 +57,13 @@ const SettingsPage = () => {
         setTeam(mapped);
         setTeamTotalPages(res.data?.pagination?.totalPages ?? 1);
       })
-      .catch(() => setTeam([]));
-  }, [teamPage]);
+      .catch((error) => {
+        setTeam([]);
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load team members"),
+        );
+      });
+  }, [teamPage, t]);
 
   useEffect(() => {
     loadTeam();
@@ -67,8 +72,12 @@ const SettingsPage = () => {
   useEffect(() => {
     api.get("/auth/me").then(({ data }) => {
       setMe({ name: data.name ?? "", role: mapRole(data.role) });
-    }).catch(() => {});
-  }, []);
+    }).catch((error) => {
+      showErrorToast(
+        error?.response?.data?.message || t("Failed to load account details"),
+      );
+    });
+  }, [t]);
 
   const handleRoleChange = async (id: string | number, role: TeamRole) => {
     // Was local Set/array state only — the role dropdown looked like it
@@ -76,7 +85,7 @@ const SettingsPage = () => {
     const prevTeam = team;
     setTeam((prev) => prev.map((m) => (m.id === id ? { ...m, role } : m)));
     try {
-      await api.put(`/users/${id}`, { role: mapRoleToBackend(role) });
+      await api.put(`/users/${encodeURIComponent(String(id))}`, { role: mapRoleToBackend(role) });
       showSuccessToast(t("Role updated"));
     } catch (error: any) {
       setTeam(prevTeam);
@@ -95,8 +104,10 @@ const SettingsPage = () => {
       });
       showSuccessToast(t("Team member added"));
       loadTeam();
+      return true;
     } catch (error: any) {
       showErrorToast(error?.response?.data?.message || t("Failed to add team member"));
+      return false;
     }
   };
 

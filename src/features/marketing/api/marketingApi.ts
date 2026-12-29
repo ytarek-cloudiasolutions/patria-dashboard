@@ -121,15 +121,10 @@ export const marketingApi = {
     return response.data.campaigns;
   },
 
-  getCampaignDetails: async (id: string): Promise<MarketingCampaign> => {
-    const response = await api.get<
-      ({ campaign?: MarketingCampaign } & Partial<MarketingCampaign>)
-    >(`/marketing/campaigns/${encodeURIComponent(id)}`);
-    return response.data.campaign ?? (response.data as MarketingCampaign);
-  },
-
   cancelCampaign: async (id: string) => {
-    const response = await api.delete<{ campaign: MarketingCampaign }>(`/marketing/campaigns/${id}`);
+    const response = await api.delete<{ campaign: MarketingCampaign }>(
+      `/marketing/campaigns/${encodeURIComponent(id)}`,
+    );
     return response.data.campaign;
   },
 

@@ -28,7 +28,7 @@ const INITIAL_FORM: InviteFormData = {
 interface InviteMemberDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (data: InviteFormData) => void;
+  onSave: (data: InviteFormData) => Promise<boolean>;
 }
 
 const InviteMemberDialog = ({
@@ -42,6 +42,7 @@ const InviteMemberDialog = ({
     Partial<Record<keyof InviteFormData, string>>
   >({});
   const [isRoleOpen, setIsRoleOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -75,11 +76,16 @@ const InviteMemberDialog = ({
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
-    onSave(form);
-    onOpenChange(false);
+    if (!validate() || isSaving) return;
+    setIsSaving(true);
+    try {
+      const saved = await onSave(form);
+      if (saved) onOpenChange(false);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -232,6 +238,7 @@ const InviteMemberDialog = ({
                   buttonText: t("Cancel"),
                   variant: "outline",
                   type: "button",
+                  disabled: isSaving,
                   onClick: () => onOpenChange(false),
                   className:
                     "w-full sm:w-auto border-primary text-primary hover:bg-white hover:text-primary transition-all duration-200 hover:shadow-xs active:scale-[0.98]",
@@ -240,9 +247,10 @@ const InviteMemberDialog = ({
               <Button
                 form={FORM_ID}
                 type="submit"
+                disabled={isSaving}
                 className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[5px] px-4 text-sm font-semibold text-white sm:h-14 sm:w-auto sm:gap-3 sm:px-7.5 sm:text-[16px] transition-all duration-200 hover:shadow-xs active:scale-[0.98]"
               >
-                {t("Authorize Administrative Entity")}
+                {isSaving ? t("Adding...") : t("Authorize Administrative Entity")}
               </Button>
             </div>
           </div>

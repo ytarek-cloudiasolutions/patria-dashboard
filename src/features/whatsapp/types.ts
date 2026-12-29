@@ -1,4 +1,8 @@
-export type GatewayConnectionStatus = "connected" | "disconnected";
+export type GatewayConnectionStatus =
+  | "connected"
+  | "disconnected"
+  | "loading"
+  | "qr_ready";
 
 export interface LinkStep {
   id: number;

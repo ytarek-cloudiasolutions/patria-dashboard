@@ -12,6 +12,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { api } from "@/config/api";
+import { showErrorToast } from "@/shared/utils/toast";
 import SectionCard from "./SectionCard";
 
 type MutationType = "Create" | "Update" | "Delete";
@@ -96,9 +97,14 @@ const AuditLogsSection = () => {
         setLogs(data?.data ?? []);
         setTotalPages(data?.pagination?.totalPages ?? 1);
       })
-      .catch(() => setLogs([]))
+      .catch((error) => {
+        setLogs([]);
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load audit logs"),
+        );
+      })
       .finally(() => setLoading(false));
-  }, [currentPage]);
+  }, [currentPage, t]);
 
   useEffect(() => {
     load();

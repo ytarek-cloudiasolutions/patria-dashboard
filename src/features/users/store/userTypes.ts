@@ -20,7 +20,7 @@ export interface CreateUserRequest {
   phone?: string;
   pages?: string[];
   backupWarehouseId?: string;
-  virtualShift?: string;
+  virtualShift?: string | null;
 }
 
 export type UserOperation = "fetch" | "create" | "update" | "delete";

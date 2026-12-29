@@ -214,7 +214,6 @@ export const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
   { value: "superadmin", label: "Super Admin" },
   { value: "admin", label: "Admin" },
   { value: "manager", label: "Manager" },
-  { value: "marketing", label: "Marketing" },
   { value: "cashier", label: "Cashier" },
   { value: "kitchen", label: "Kitchen" },
   { value: "staff", label: "Staff" },
