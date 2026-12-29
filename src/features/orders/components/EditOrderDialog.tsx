@@ -41,12 +41,23 @@ import type {
   ProductOption,
 } from "../types";
 
-const ORDER_STATUSES: OrderStatus[] = [
+const DELIVERY_ORDER_STATUSES: OrderStatus[] = [
   "Pending",
   "Confirmed",
   "Preparing",
   "On The Way",
   "Delivered",
+  "Cancelled",
+];
+
+// POS/staff dine-in orders never leave the building — "On The Way"/
+// "Delivered" don't apply to them, only "Ready" (food ready to serve) and
+// "Completed" (checked out).
+const POS_ORDER_STATUSES: OrderStatus[] = [
+  "Pending",
+  "Confirmed",
+  "Preparing",
+  "Ready",
   "Completed",
   "Cancelled",
 ];
@@ -101,7 +112,11 @@ const EditOrderDialog = ({
   const [isSaving, setIsSaving] = useState(false);
 
   const displayId = order.orderId || order.id;
-  const canRemoveItems = status !== "On The Way";
+  const canRemoveItems = status !== "On The Way" && status !== "Ready";
+  const ORDER_STATUSES =
+    order.source === "pos" || order.source === "staff"
+      ? POS_ORDER_STATUSES
+      : DELIVERY_ORDER_STATUSES;
 
   const getProduct = (item: OrderLineItem) =>
     products.find(

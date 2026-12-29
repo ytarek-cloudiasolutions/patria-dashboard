@@ -35,13 +35,20 @@ const PendingOrdersDialog = ({
     setLoading(true);
     api
       .get("/orders", {
-        // `status: "pending"` is the order's workflow stage, not its
-        // payment — an order paid before `payOrder` started advancing
-        // status to "completed" is stuck at status "pending" forever with
-        // paymentStatus "paid", and without this filter it kept showing up
-        // here as a reopenable tab, loading a fully-paid order back into
-        // the cart and failing with "Order is already paid" at checkout.
-        params: { source: "pos", status: "pending", paymentStatus: "pending", type: "dine_in", limit: 50 },
+        // Any workflow stage before checkout — the kitchen confirming/
+        // preparing/serving an order must not make it disappear from here,
+        // only actually getting paid should. `paymentStatus: "pending"` is
+        // what actually excludes an order paid before `payOrder` started
+        // advancing status to "completed" (which would otherwise stay
+        // reachable here forever and fail at checkout with "Order is
+        // already paid") — the status list below is just "not yet done".
+        params: {
+          source: "pos",
+          status: "pending,confirmed,preparing,ready,served",
+          paymentStatus: "pending",
+          type: "dine_in",
+          limit: 50,
+        },
       })
       .then((res) => {
         const raw: any[] = res.data?.data ?? res.data?.orders ?? [];

@@ -37,7 +37,11 @@ export const mapOrderStatus = (
     case "preparing":
       return "Preparing";
     case "ready":
-      return "On The Way";
+      // "On The Way" only makes sense once a driver is actually out
+      // delivering — a POS/staff dine-in order marked "ready" (food is
+      // ready to serve at the table, never left the building) is not a
+      // delivery, so it should never show that label.
+      return source === "pos" || source === "staff" ? "Ready" : "On The Way";
     case "delivered":
     // The driver app's "mark delivered" flow sets the order to 'completed'
     // (see driverController.updateOrderStatus), and dine-in POS orders can
@@ -64,6 +68,7 @@ export const mapOrderStatusToBackend = (uiStatus: OrderStatus): string => {
       return "confirmed";
     case "Preparing":
       return "preparing";
+    case "Ready":
     case "On The Way":
       return "ready";
     case "Delivered":

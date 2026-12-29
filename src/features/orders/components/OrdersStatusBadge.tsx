@@ -25,6 +25,11 @@ const STATUS_STYLES: Record<OrderStatus, StatusStyle> = {
     text: "text-[#8F6900]",
     borderColor: "#725400",
   },
+  Ready: {
+    bg: "bg-[#F3E9FA]",
+    text: "text-[#7E00D7]",
+    borderColor: "#7E00D7",
+  },
   "On The Way": {
     bg: "bg-[#F3E9FA]",
     text: "text-[#7E00D7]",

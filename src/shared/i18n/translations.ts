@@ -173,6 +173,7 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   Confirmed: "مؤكد",
   Pending: "قيد الانتظار",
   Delivered: "تم التوصيل",
+  Ready: "جاهز",
   "On The Way": "في الطريق",
   Preparing: "قيد التحضير",
   Cancelled: "ملغي",

@@ -344,7 +344,7 @@ const KitchenDetailsPage = () => {
   // order or new items are added to an order already sent to this station.
   useEffect(() => {
     const socket = getSocket();
-    socket.emit("kitchen:join", {});
+    socket.emit("kitchen:join", { kitchenType: kitchenId });
 
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const debouncedFetchOrders = () => {
@@ -364,7 +364,7 @@ const KitchenDetailsPage = () => {
     };
 
     const handleConnect = () => {
-      socket.emit("kitchen:join", {});
+      socket.emit("kitchen:join", { kitchenType: kitchenId });
       debouncedFetchOrders();
     };
 
