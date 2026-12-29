@@ -94,7 +94,7 @@ const ReportOrderDetailsDialog = ({
 
   const rawId = order.orderId || order.id;
   const displayId = rawId.replace(/^#/, "");
-  const customerName = order.customerName || t("Omnia Maher");
+  const customerName = order.customerName || t("N/A");
   const formattedDate = formatDate(order.date);
   const formattedType = formatType(order.type);
   const formattedPayment = formatPayment(order.payment);

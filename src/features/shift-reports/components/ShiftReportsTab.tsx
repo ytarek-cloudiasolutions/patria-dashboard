@@ -5,6 +5,7 @@ import type { ShiftRow, ShiftStatus } from "../types";
 import { formatEgp } from "../utils";
 import ReportFilters from "./ReportFilters";
 import { api } from "@/config/api";
+import { showErrorToast } from "@/shared/utils/toast";
 
 import type { ExportPayload } from "./DailyReportTab";
 
@@ -92,8 +93,9 @@ const ShiftReportsTab = ({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let isMounted = true;
     setLoading(true);
-    const params: Record<string, string | number> = { limit: 50 };
+    const params: Record<string, string | number> = { limit: 100 };
     if (date) {
       const baseDate = new Date(`${date}T00:00:00`);
       if (!isNaN(baseDate.getTime())) {
@@ -122,11 +124,30 @@ const ShiftReportsTab = ({
         params.to = to.toISOString();
       }
     }
-    api
-      .get("/pos/shifts", { params })
-      .then((res) => {
-        const raw: any[] = res.data?.shifts ?? res.data?.data ?? [];
-        const mapped: ShiftRow[] = raw.map((s, idx) => {
+    const loadShifts = async () => {
+      try {
+        const first = await api.get("/pos/shifts", {
+          params: { ...params, page: 1 },
+        });
+        const firstPage = first.data;
+        const shifts: any[] = Array.isArray(firstPage?.data)
+          ? [...firstPage.data]
+          : Array.isArray(firstPage?.shifts)
+            ? [...firstPage.shifts]
+            : [];
+        const totalPages = Math.max(
+          1,
+          Number(firstPage?.pagination?.totalPages) || 1,
+        );
+        for (let page = 2; page <= totalPages; page += 1) {
+          const response = await api.get("/pos/shifts", {
+            params: { ...params, page },
+          });
+          const pageData = response.data?.data ?? response.data?.shifts;
+          if (Array.isArray(pageData)) shifts.push(...pageData);
+        }
+
+        const mapped: ShiftRow[] = shifts.map((s) => {
           const cashier = s.cashierId;
           const name = typeof cashier === "object" ? (cashier?.name ?? "Super Admin") : "Super Admin";
           const role = typeof cashier === "object" ? (cashier?.role ?? "Admin") : "Admin";
@@ -134,7 +155,7 @@ const ShiftReportsTab = ({
           const closedAt = s.closedAt ?? "";
 
           return {
-            id: idx + 1,
+            id: s._id ?? s.id,
             employee: name,
             role,
             shift: s.shiftType || "-",
@@ -142,16 +163,28 @@ const ShiftReportsTab = ({
             end: formatDateFigma(closedAt),
             duration: openedAt ? formatDuration(openedAt, closedAt || undefined) : "—",
             orders: s.orderIds?.length ?? s.totalOrders ?? 0,
-            revenue: s.totalRevenue ?? s.closingBalance ?? 0,
+            closingBalance: s.closingBalance ?? undefined,
             discount: s.totalDiscount ?? undefined,
             status: s.status === "open" ? "On Going" : "Completed",
           };
         });
-        setRows(mapped);
-      })
-      .catch(() => setRows([]))
-      .finally(() => setLoading(false));
-  }, [date, period]);
+        if (isMounted) setRows(mapped);
+      } catch (error: any) {
+        if (isMounted) {
+          setRows([]);
+          showErrorToast(
+            error?.response?.data?.message || t("Failed to load shifts"),
+          );
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+    void loadShifts();
+    return () => {
+      isMounted = false;
+    };
+  }, [date, period, t]);
 
   useEffect(() => {
     if (onExportDataReady) {
@@ -177,7 +210,7 @@ const ShiftReportsTab = ({
           r.end,
           r.duration,
           r.orders,
-          `EGP ${r.revenue.toFixed(2)}`,
+          r.closingBalance == null ? "-" : `EGP ${r.closingBalance.toFixed(2)}`,
           r.discount ? `EGP ${r.discount.toFixed(2)}` : "-",
           t(r.status),
         ]),
@@ -208,7 +241,7 @@ const ShiftReportsTab = ({
               <th className={`${TH} text-center`}>{t("End")}</th>
               <th className={`${TH} text-center`}>{t("Duration")}</th>
               <th className={`${TH} text-center`}>{t("Orders")}</th>
-              <th className={`${TH} text-center`}>{t("Revenue")}</th>
+              <th className={`${TH} text-center`}>{t("Closing balance")}</th>
               <th className={`${TH} text-center`}>{t("Discounts")}</th>
               <th className={`${TH} text-center pe-8`}>{t("Status")}</th>
             </tr>
@@ -245,7 +278,7 @@ const ShiftReportsTab = ({
                   <td className={`${TD} text-center text-[#333333]`}>{row.duration}</td>
                   <td className={`${TD} text-center text-[#333333]`}>{row.orders}</td>
                   <td className={`${TD} text-center`} dir="ltr">
-                    {renderEgpFormatted(row.revenue)}
+                    {renderEgpFormatted(row.closingBalance)}
                   </td>
                   <td className={`${TD} text-center`} dir="ltr">
                     {row.discount ? (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import axios from "axios";
 import { Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -75,15 +76,15 @@ const CustomerNotificationDialog = ({
       await api.post("/notifications/broadcast", {
         title: title.trim(),
         body: message.trim(),
-        message: message.trim(),
       });
       showSuccessToast(t("Notification sent successfully"));
       onOpenChange(false);
-    } catch (error: any) {
-      const errMsg =
-        error.response?.data?.message ||
-        error.message ||
-        t("Failed to send notification");
+    } catch (error: unknown) {
+      const errMsg = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message || error.message
+        : error instanceof Error
+          ? error.message
+          : t("Failed to send notification");
       showErrorToast(errMsg);
     } finally {
       setIsLoading(false);

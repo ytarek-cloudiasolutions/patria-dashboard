@@ -119,15 +119,18 @@ export type PendingOrder = {
     instructions?: string;
     extras?: CartExtra[];
     variants?: Array<{ name: string; option: string; price?: number }>;
+    excludedIngredients?: Array<{ productId: string; name: string }>;
   }>;
   guestCount?: number;
   customerCount?: number;
   customerName?: string;
   customerPhone?: string;
+  customerId?: string;
   notes?: string;
   discount?: number;
   discountAmount?: number;
   discountValue?: number;
+  discountType?: "percentage" | "fixed";
   discountReason?: string;
   gross?: number;
   subtotal?: number;

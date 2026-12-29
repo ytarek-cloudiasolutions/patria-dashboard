@@ -73,12 +73,24 @@ export const useOrderPayment = (
         couponCode: code || undefined,
       });
       setPreview(data);
-    } catch (err: unknown) {
+    } catch (error: unknown) {
       setPreview(null);
-      if (code) {
-        const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-        showErrorToast(message || "Invalid discount code");
-      }
+      const message =
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        typeof error.response === "object" &&
+        error.response !== null &&
+        "data" in error.response &&
+        typeof error.response.data === "object" &&
+        error.response.data !== null &&
+        "message" in error.response.data &&
+        typeof error.response.data.message === "string"
+          ? error.response.data.message
+          : code
+            ? "Invalid discount code"
+            : "Failed to preview order pricing";
+      showErrorToast(message);
     } finally {
       setIsPreviewing(false);
     }

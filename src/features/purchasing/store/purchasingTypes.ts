@@ -36,7 +36,22 @@ export interface Pagination {
 
 export interface GetPurchaseOrdersResponse {
   data: ApiPurchaseOrder[];
-  pagination?: Pagination;
+  pagination: Pagination;
+  stats: PurchaseOrderStats;
+}
+
+export interface PurchaseOrderStats {
+  totalPurchases: number;
+  pendingCount: number;
+  receivedCount: number;
+  cancelledCount: number;
+}
+
+export interface ApiEnvelope<T> {
+  statusCode: number;
+  success: boolean;
+  message: string;
+  data: T;
 }
 
 export interface CreatePurchaseOrderRequest {
@@ -57,10 +72,12 @@ export interface CreatePurchaseOrderRequest {
 
 export interface CreatePurchaseOrderResponse {
   purchaseOrder: ApiPurchaseOrder;
+  message?: string;
 }
 
 export interface PurchaseOrderActionResponse {
   purchaseOrder: ApiPurchaseOrder;
+  message?: string;
 }
 
 export type PurchasingOperation = "fetch" | "create" | "submit" | "cancel";
@@ -82,6 +99,7 @@ export interface PurchasingErrorState {
 export interface PurchasingState {
   purchaseOrders: ApiPurchaseOrder[];
   pagination: Pagination | null;
+  stats: PurchaseOrderStats;
   loading: PurchasingLoadingState;
   errors: PurchasingErrorState;
   successMessage: string | null;

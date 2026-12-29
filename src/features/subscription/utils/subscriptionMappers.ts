@@ -46,16 +46,18 @@ export const mapSubscription = (s: any): Subscription => {
   const idStr = String(s._id || s.id);
   const ref = s.reference || `#SUB-${idStr.slice(-6).toUpperCase()}`;
 
-  // Handle nested or flat customerId
-  const cust = s.customerId;
-  const customerId = cust?._id || (typeof cust === "string" ? cust : "");
-  const customerName = cust?.name || "Guest";
-  const customerEmail = cust?.email || "N/A";
+  // Subscription records may contain populated refs or bare IDs; tolerate the
+  // alternate relation keys used by older API responses as well.
+  const cust = s.customerId ?? s.customer ?? s.userId ?? s.user;
+  const customerId =
+    (typeof cust === "string" ? cust : cust?._id ?? cust?.id ?? cust?.customerId) || "";
+  const customerName = cust?.name || cust?.fullName || s.customerName || "Guest";
+  const customerEmail = cust?.email || s.customerEmail || "N/A";
 
-  // Handle nested or flat productId
-  const prod = s.productId;
-  const productId = prod?._id || (typeof prod === "string" ? prod : "");
-  const productName = prod?.name || "N/A";
+  const prod = s.productId ?? s.product;
+  const productId =
+    (typeof prod === "string" ? prod : prod?._id ?? prod?.id ?? prod?.productId) || "";
+  const productName = prod?.name || s.productName || "N/A";
 
   return {
     id: s._id || s.id,
@@ -65,7 +67,7 @@ export const mapSubscription = (s: any): Subscription => {
     customerEmail,
     productId,
     productName,
-    price: prod?.price || 0,
+    price: s.totalPrice ?? s.price ?? prod?.price ?? 0,
     roast: "Medium" as RoastLevel,
     grind: "Whole Bean" as ProductGrind,
     quantity: s.quantity ?? 1,

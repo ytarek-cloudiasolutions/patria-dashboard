@@ -7,6 +7,19 @@ export interface InventoryStats {
   inventoryValue: number;
 }
 
+export interface InventoryProductResponse {
+  _id: string;
+  name: string;
+  stockQty: number;
+  lowStockThreshold: number;
+  isInfiniteStock: boolean;
+  categoryId: { _id: string; name: string } | null;
+  images: string[];
+  isActive: boolean;
+  price: number;
+  status: "in_stock" | "low_stock" | "out_of_stock";
+}
+
 export interface GetInventoryParams {
   warehouseId?: string;
   categoryId?: string;
@@ -14,25 +27,42 @@ export interface GetInventoryParams {
 }
 
 export interface GetInventoryResponse {
-  products: any[];
+  products: InventoryProductResponse[];
   stats: InventoryStats;
 }
 
+export interface ShortageResponse {
+  product: InventoryProductResponse;
+  currentQuantity: number;
+  salesRatePerDay: number;
+  daysRemaining: number | null;
+  expectedExpiryDate: string | null;
+  urgencyLevel: "stable" | "good" | "warning" | "critical";
+}
+
 export interface GetShortagesResponse {
-  shortages: any[];
+  shortages: ShortageResponse[];
 }
 
 export interface UpdateStockRequest {
   quantity: number;
-  warehouseId?: string;
+  stockQty?: number;
+  isInfiniteStock?: boolean;
 }
 
 export interface BulkUpdateStockRequest {
-  warehouseId?: string;
   updates: Array<{
     id: string | number;
     quantity: number;
+    isInfiniteStock?: boolean;
   }>;
+}
+
+export interface ApiEnvelope<T> {
+  statusCode: number;
+  success: boolean;
+  message: string;
+  data: T;
 }
 
 export interface BulkStockActionItem {

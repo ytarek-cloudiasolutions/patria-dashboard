@@ -16,7 +16,6 @@ import type { DeliveryZone } from "../types";
 interface LocationsTableProps {
   zones: DeliveryZone[];
   isLoading?: boolean;
-  isMutating?: boolean;
   onEdit: (zone: DeliveryZone) => void;
   onDelete: (zone: DeliveryZone) => void;
   onToggle: (zone: DeliveryZone, enabled: boolean) => void;
@@ -38,28 +37,24 @@ const ZoneActions = ({
   onEdit,
   onDelete,
   onToggle,
-  isMutating = false,
 }: {
   zone: DeliveryZone;
   onEdit: (z: DeliveryZone) => void;
   onDelete: (z: DeliveryZone) => void;
   onToggle: (z: DeliveryZone, enabled: boolean) => void;
-  isMutating?: boolean;
 }) => (
   <div className="flex items-center gap-3">
     <Switch
       checked={zone.status === "Active"}
-      disabled={isMutating}
       onCheckedChange={(checked) => onToggle(zone, checked)}
       aria-label={`Toggle ${zone.name}`}
-      className="transition-all duration-200 active:scale-95"
+      className="data-[state=checked]:bg-[#059B5A] ring-[#059B5A33] transition-all duration-200 active:scale-95"
     />
     <ActionButton
       data={{
         icon: <SquarePen size={16} />,
         iconColor: "text-[#000000]",
         ariaLabel: `Edit ${zone.name}`,
-        disabled: isMutating,
         onClick: () => onEdit(zone),
         className: "shrink-0 transition-transform duration-150 hover:scale-115 active:scale-90",
       }}
@@ -69,7 +64,6 @@ const ZoneActions = ({
         icon: <Trash2 size={16} />,
         iconColor: "text-[#C90000]",
         ariaLabel: `Delete ${zone.name}`,
-        disabled: isMutating,
         onClick: () => onDelete(zone),
         className: "shrink-0 transition-transform duration-150 hover:scale-115 active:scale-90",
       }}
@@ -80,7 +74,6 @@ const ZoneActions = ({
 const LocationsTable = ({
   zones,
   isLoading = false,
-  isMutating = false,
   onEdit,
   onDelete,
   onToggle,
@@ -109,7 +102,6 @@ const LocationsTable = ({
                 onEdit={onEdit}
                 onDelete={onDelete}
                 onToggle={onToggle}
-                isMutating={isMutating}
               />
             </div>
 
@@ -178,7 +170,6 @@ const LocationsTable = ({
                       onEdit={onEdit}
                       onDelete={onDelete}
                       onToggle={onToggle}
-                      isMutating={isMutating}
                     />
                   </div>
                 </TableCell>

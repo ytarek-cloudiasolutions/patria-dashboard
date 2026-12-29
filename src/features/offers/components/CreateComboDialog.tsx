@@ -21,6 +21,7 @@ import type {
   ComboDeal,
   ComboFixedItem,
   ComboItem,
+  ComboWriteRequest,
 } from "../types";
 import { getComboPreviewProducts } from "../comboPreview";
 import { ComboThemeArtwork, ComboTypeBadge } from "./ComboThemeArtwork";
@@ -31,7 +32,7 @@ interface CreateComboDialogProps {
   products: Product[];
   isLoadingProducts: boolean;
   onProductSearchChange: (query: string) => void;
-  onSave: (combo: ComboDeal) => void;
+  onSave: (combo: ComboWriteRequest) => void;
   editingCombo?: ComboDeal;
 }
 
@@ -192,7 +193,7 @@ const ComboDialogContent = ({
             title: product?.name ?? "",
             titleAr: product?.nameAr ?? "",
             required: true,
-            quantity: item.quantity,
+            quantity: item.quantity ?? 1,
             options: item.productId
               ? [{ productId: item.productId, extraPrice: 0 }]
               : [],
@@ -205,7 +206,7 @@ const ComboDialogContent = ({
           id: item.id,
           kind: "fixed",
           productId: firstOption.productId,
-          quantity: item.quantity,
+          quantity: item.quantity ?? 1,
         };
       }),
     }));
@@ -258,7 +259,6 @@ const ComboDialogContent = ({
     if (!validate()) return;
 
     onSave({
-      id: editingCombo?.id ?? createId(),
       name: form.name.trim(),
       nameAr: form.nameAr.trim(),
       description: form.description.trim(),
@@ -266,8 +266,18 @@ const ComboDialogContent = ({
       price,
       ...(form.originalPrice ? { originalPrice } : {}),
       type: form.type,
-      items: form.items,
-      isActive: editingCombo?.isActive ?? true,
+      items: form.items.map((item) =>
+        item.kind === "fixed"
+          ? item
+          : {
+              id: item.id,
+              kind: item.kind,
+              title: item.title,
+              titleAr: item.titleAr,
+              required: item.required,
+              options: item.options,
+            },
+      ),
     });
     onOpenChange(false);
   };
@@ -470,7 +480,7 @@ const ComboDialogContent = ({
                 <span className="rounded-full border border-[#C7861E] px-2 py-0.5 text-[10px] font-semibold text-[#8F6900]">
                   {form.items.reduce(
                     (count, item) =>
-                      count + item.quantity,
+                      count + (item.quantity ?? 1),
                     0,
                   )}{" "}
                   items

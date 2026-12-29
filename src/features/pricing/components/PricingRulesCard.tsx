@@ -40,7 +40,9 @@ const PricingRulesCard = ({
                   {rule.name}
                 </p>
                 <p className="text-[12px] text-[#8B8B8B]" dir="ltr">
-                  {rule.type} • {rule.value}%
+                  {rule.type} • {rule.adjustmentType === "Percentage %"
+                    ? `${rule.value}%`
+                    : `EGP ${rule.value.toFixed(2)}`}
                 </p>
                 <Badge className="h-5 w-fit gap-1 rounded-full border border-[#9524E4]/40 bg-[#F3E9FA] px-2.5 py-0 text-[10px] font-semibold text-[#9524E4]">
                   <span dir="ltr">MIN {rule.minimumQuantity} UNITS</span>

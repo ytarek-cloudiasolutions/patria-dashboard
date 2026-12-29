@@ -131,9 +131,13 @@ function* handleBulkStockAction(action: PayloadAction<BulkStockActionRequest>) {
     );
     yield call(showSuccessToast, response.message || "Bulk stock action applied successfully");
     yield put(inventoryActions.bulkStockActionSuccess(response.message));
-    // Reload lists for this warehouse to show updated stock values and stats
+    // Reload the same filtered list for this warehouse to show updated stock values and stats.
+    const lastParams: GetInventoryParams | undefined = yield select(
+      (state: RootState) => state.inventory.lastQueryParams,
+    );
     yield put(
       inventoryActions.getInventoryRequest({
+        ...lastParams,
         warehouseId: action.payload.warehouseId,
       }),
     );

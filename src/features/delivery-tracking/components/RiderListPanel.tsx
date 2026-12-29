@@ -8,12 +8,13 @@ interface RiderListPanelProps {
   onSelectRider: (rider: Rider) => void;
 }
 
-type FilterType = "All" | "On-Route" | "Active";
+type FilterType = "All" | "On-Route" | "Active" | "Offline";
 
 const FILTERS: { key: FilterType; label: string }[] = [
   { key: "All", label: "All" },
   { key: "On-Route", label: "On-Route" },
   { key: "Active", label: "Active" },
+  { key: "Offline", label: "Offline" },
 ];
 
 const RiderListPanel = ({ riders, onSelectRider }: RiderListPanelProps) => {
@@ -25,6 +26,7 @@ const RiderListPanel = ({ riders, onSelectRider }: RiderListPanelProps) => {
       All: riders.length,
       "On-Route": riders.filter((rider) => rider.status === "On-Route").length,
       Active: riders.filter((rider) => rider.status === "Active").length,
+      Offline: riders.filter((rider) => rider.status === "Offline").length,
     }),
     [riders],
   );
@@ -43,7 +45,7 @@ const RiderListPanel = ({ riders, onSelectRider }: RiderListPanelProps) => {
       <div className="shrink-0 px-3 pt-3">
         <div className="mb-2 flex items-center gap-2">
           <span className="text-[13px] font-semibold text-black">
-            {t("Active Riders:")}
+            {t("Riders:")}
           </span>
           <span className="text-[12px] font-semibold tracking-[0.24px] text-[#8B8B8B]">
             {riders.length} {t("Riders")}

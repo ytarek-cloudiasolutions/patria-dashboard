@@ -29,10 +29,12 @@ import ImportDataDialog from "./components/ImportDataDialog";
 import ScanProductDialog from "./components/ScanProductDialog";
 import WhatsAppOfferDialog from "./components/WhatsAppOfferDialog";
 import BulkAvailabilityDialog from "./components/BulkAvailabilityDialog";
-import { updateProduct as updateProductApi, getProducts as fetchProductsApi } from "./api/productsApi";
+import { getAllProducts, updateProduct as updateProductApi } from "./api/productsApi";
 import { getSocket } from "@/shared/lib/socket";
 
 import { formatUnit } from "./utils";
+import { getProductErrorMessage } from "./utils/productHelpers";
+import { mapProducts } from "./utils/productMappers";
 import {
   INITIAL_CATEGORIES,
   INITIAL_INGREDIENTS,
@@ -133,14 +135,6 @@ const ProductsPage = () => {
   }, [isFetchingProducts]);
 
   useEffect(() => {
-    setPage(1);
-    setProductSearch("");
-    setIngredientSearch("");
-    setCategorySearch("");
-    setCategoryFilter("all");
-  }, [tab]);
-
-  useEffect(() => {
     getCategories();
   }, [getCategories]);
 
@@ -172,6 +166,11 @@ const ProductsPage = () => {
   }, [isUpdatingProduct, productErrors.update, productSuccessMessage, getProducts, productSearch, categoryFilter, page]);
 
   useEffect(() => {
+    if (skipNextListFetchRef.current) {
+      skipNextListFetchRef.current = false;
+      return;
+    }
+
     const delayDebounceId = setTimeout(() => {
       if (tab === "products") {
         getProducts({
@@ -298,6 +297,25 @@ const ProductsPage = () => {
   const isRecipes = tab === "recipes";
   const isCategories = tab === "categories";
 
+  const skipNextListFetchRef = useRef(false);
+  const handleTabChange = (nextTab: ProductsTab) => {
+    if (nextTab === tab) return;
+
+    setPage(1);
+    setProductSearch("");
+    setIngredientSearch("");
+    setCategorySearch("");
+    setCategoryFilter("all");
+    setTab(nextTab);
+    skipNextListFetchRef.current = true;
+
+    if (nextTab === "products") {
+      getProducts({ page: 1, limit: 100, productKind: "menu" });
+    } else if (nextTab === "recipes") {
+      getProducts({ page: 1, limit: 100, productKind: "ingredient" });
+    }
+  };
+
   const categoryFilterOptions = useMemo(
     () => [
       { label: t("All Categories"), value: "all" },
@@ -383,11 +401,13 @@ const ProductsPage = () => {
   const [recipeIngredientSource, setRecipeIngredientSource] = useState<Product[]>([]);
   useEffect(() => {
     let cancelled = false;
-    fetchProductsApi({ productKind: "ingredient", limit: 100, includeInactive: true })
+    getAllProducts({ productKind: "ingredient", limit: 100 })
       .then((res) => {
-        if (!cancelled) setRecipeIngredientSource((res.products || []) as Product[]);
+        if (!cancelled) setRecipeIngredientSource(mapProducts(res.products || []));
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        if (!cancelled) showErrorToast(getProductErrorMessage(error));
+      });
     return () => { cancelled = true; };
   }, []);
 
@@ -427,7 +447,16 @@ const ProductsPage = () => {
       if (selection.length === 0) return;
       setIsSavingBulkAvailability(true);
       try {
-        await Promise.all(selection.map((id) => toggleCategoryStatus({ categoryId: id, isActive: showInApp || showInPos })));
+        const results = await Promise.allSettled(
+          selection.map((id) =>
+            categoriesApi.updateCategory(id, { showInApp, showInPos }),
+          ),
+        );
+        getCategories();
+        if (results.some((result) => result.status === "rejected")) {
+          showErrorToast(t("Failed to update category availability"));
+          return;
+        }
         showSuccessToast(t("Category availability updated"));
         setIsBulkAvailabilityOpen(false);
         setSelectedCategoryIds([]);
@@ -444,19 +473,25 @@ const ProductsPage = () => {
     if (ids.length === 0) return;
     setIsSavingBulkAvailability(true);
     try {
-      await Promise.all(ids.map((id) => {
-        const formData = new FormData();
-        formData.append("showInApp", String(showInApp));
-        formData.append("showInPos", String(showInPos));
-        return updateProductApi(id, formData);
-      }));
+      const results = await Promise.allSettled(
+        ids.map((id) => {
+          const formData = new FormData();
+          formData.append("showInApp", String(showInApp));
+          formData.append("showInPos", String(showInPos));
+          return updateProductApi(id, formData);
+        }),
+      );
+      fetchCurrentProducts();
+      if (results.some((result) => result.status === "rejected")) {
+        showErrorToast(t("Failed to update product availability"));
+        return;
+      }
       showSuccessToast(t("Product availability updated"));
       setIsBulkAvailabilityOpen(false);
       setSelectedProductIds([]);
       setSelectedIngredientIds([]);
-      getProducts({ search: productSearch.trim() || undefined, category: categoryFilter !== "all" ? categoryFilter : undefined, page, limit: 100, productKind: "menu" });
-    } catch (err: any) {
-      showErrorToast(err?.response?.data?.message || t("Failed to update product availability"));
+    } catch (error: unknown) {
+      showErrorToast(getProductErrorMessage(error));
     } finally {
       setIsSavingBulkAvailability(false);
     }
@@ -562,9 +597,8 @@ const ProductsPage = () => {
 
     // If the product's real recipe failed to load when the edit dialog
     // opened, form.recipe is just the stale initial empty array, not a
-    // confirmed "no recipe" — sending it here would make the saga call
-    // deleteRecipe and wipe out whatever recipe is actually stored. Leave
-    // the "recipe" field out entirely so the existing recipe is untouched.
+    // confirmed "no recipe" — sending it here would clear the stored recipe.
+    // Leave the "recipe" field out entirely so it remains untouched.
     if (!data.recipeFetchFailed) {
       const mappedRecipe = (data.recipe || []).map((r) => {
         const matId =
@@ -609,21 +643,22 @@ const ProductsPage = () => {
         name === "ingredients" ||
         name === "المكونات الخام" ||
         name === "مواد خام" ||
-        name === "مكونات خام" ||
-        c.id === "6a3927888bbe5f4d11bde590"
+        name === "مكونات خام"
       );
     });
     const categoryId =
       rawIngredientsCat?.id ||
       (editingIngredient as any)?.categoryId ||
-      (editingIngredient as any)?.category?.id ||
-      "6a3927888bbe5f4d11bde590";
+      (editingIngredient as any)?.category?.id;
+    if (!categoryId) {
+      showErrorToast(t("Raw Ingredients category not found"));
+      return;
+    }
 
     const formData = new FormData();
     formData.append("name", data.name.trim());
     if (data.nameAr && data.nameAr.trim()) {
       formData.append("nameAr", data.nameAr.trim());
-      formData.append("name_ar", data.nameAr.trim());
     }
     formData.append("description", data.description.trim());
     if (data.descriptionAr && data.descriptionAr.trim()) {
@@ -694,7 +729,6 @@ const ProductsPage = () => {
         formData.append("name", data.name.trim());
         if (data.nameAr && data.nameAr.trim()) {
           formData.append("nameAr", data.nameAr.trim());
-          formData.append("name_ar", data.nameAr.trim());
         }
         formData.append("image", data.imageFile);
         formData.append("kitchenType", data.kitchenType || "");
@@ -702,7 +736,7 @@ const ProductsPage = () => {
       } else {
         const payload: any = {
           name: data.name.trim(),
-          ...(data.nameAr && data.nameAr.trim() ? { nameAr: data.nameAr.trim(), name_ar: data.nameAr.trim() } : {}),
+          ...(data.nameAr && data.nameAr.trim() ? { nameAr: data.nameAr.trim() } : {}),
           kitchenType: data.kitchenType ?? null,
         };
         if (data.removeImage) {
@@ -740,15 +774,20 @@ const ProductsPage = () => {
       const { data } = await api.post("/products/bulk-import", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      const created = data?.created ?? 0;
-      const skipped = data?.skipped ?? 0;
+      const importResult = data?.data ?? data;
+      const created = Number(importResult?.created) || 0;
+      const skipped = Number(importResult?.skipped) || 0;
       if (skipped > 0) {
         showErrorToast(t(`Imported ${created} product(s), ${skipped} row(s) skipped`));
       } else {
         showSuccessToast(t(`Imported ${created} product(s)`));
       }
       setIsImportOpen(false);
-      getProducts({ page: 1, limit: 100, productKind: tab === "recipes" ? "ingredient" : "menu" });
+      getProducts({
+        page: 1,
+        limit: 100,
+        productKind: tab === "recipes" ? "ingredient" : "menu",
+      });
     } catch (err: any) {
       showErrorToast(err?.response?.data?.message || t("Failed to import products"));
     } finally {
@@ -902,7 +941,7 @@ const ProductsPage = () => {
         </div>
       </div>
 
-      <ProductsTabs active={tab} onChange={setTab} />
+      <ProductsTabs active={tab} onChange={handleTabChange} />
 
       {isProducts && (
         <>

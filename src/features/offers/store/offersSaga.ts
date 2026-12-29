@@ -7,8 +7,9 @@ import { showErrorToast, showSuccessToast } from "@/shared/utils/toast";
 import type {
   GetOffersRequest,
   GetOffersResponse,
-  CreateOfferRequest,
+  OfferWriteRequest,
 } from "./offerTypes";
+import type { OfferWriteResponse } from "../api/offersApi";
 
 const getOfferErrorMessage = (error: unknown): string => {
   if (axios.isAxiosError(error)) {
@@ -27,7 +28,9 @@ const getOfferErrorMessage = (error: unknown): string => {
 
 function* handleGetOffers(action: PayloadAction<GetOffersRequest | undefined>) {
   try {
-    const response: GetOffersResponse = yield call(offersApi.getOffers, action.payload);
+    const response: GetOffersResponse = action.payload?.page
+      ? yield call(offersApi.getOffers, action.payload)
+      : yield call(offersApi.getAllOffers, { limit: action.payload?.limit });
     yield put(offersActions.getOffersSuccess(response));
   } catch (error) {
     const errorMsg = getOfferErrorMessage(error);
@@ -36,9 +39,9 @@ function* handleGetOffers(action: PayloadAction<GetOffersRequest | undefined>) {
   }
 }
 
-function* handleCreateOffer(action: PayloadAction<CreateOfferRequest>) {
+function* handleCreateOffer(action: PayloadAction<OfferWriteRequest>) {
   try {
-    const response: { offer: any } = yield call(offersApi.createOffer, action.payload);
+    const response: OfferWriteResponse = yield call(offersApi.createOffer, action.payload);
     yield call(showSuccessToast, "Offer created successfully");
     yield put(
       offersActions.createOfferSuccess({
@@ -54,11 +57,11 @@ function* handleCreateOffer(action: PayloadAction<CreateOfferRequest>) {
 }
 
 function* handleUpdateOffer(
-  action: PayloadAction<{ id: string; data: CreateOfferRequest }>,
+  action: PayloadAction<{ id: string; data: OfferWriteRequest }>,
 ) {
   try {
     const { id, data } = action.payload;
-    const response: { offer: any } = yield call(offersApi.updateOffer, id, data);
+    const response: OfferWriteResponse = yield call(offersApi.updateOffer, id, data);
     yield call(showSuccessToast, "Offer updated successfully");
     yield put(
       offersActions.updateOfferSuccess({
@@ -94,7 +97,7 @@ function* handleDeleteOffer(action: PayloadAction<{ id: string }>) {
 function* handleToggleOffer(action: PayloadAction<{ id: string }>) {
   try {
     const { id } = action.payload;
-    const response: { offer: any } = yield call(offersApi.toggleOfferStatus, id);
+    const response: OfferWriteResponse = yield call(offersApi.toggleOfferStatus, id);
     yield call(showSuccessToast, "Offer status updated");
     yield put(
       offersActions.toggleOfferSuccess({

@@ -23,6 +23,7 @@ type ReceiptDialogProps = {
   customerPhone?: string;
   discountInfo?: {
     name: string;
+    discountType?: "percentage" | "fixed";
     value: number;
     amount: number;
   } | null;
@@ -81,7 +82,9 @@ const ReceiptDialog = ({
       subtotal: totals.subtotal,
       extras: totals.extras,
       discount: discountAmt,
-      discountName: discountInfo?.name ? `${discountInfo.value}% ${discountInfo.name}` : undefined,
+      discountName: discountInfo?.name
+        ? `${discountInfo.discountType === "fixed" ? formatEgp(discountInfo.value) : `${discountInfo.value}%`} ${discountInfo.name}`
+        : undefined,
       tax: totals.tax,
       total: netTotal,
       items: items.map((item) => {
@@ -167,7 +170,9 @@ const ReceiptDialog = ({
             <div className="flex justify-between text-[#C90000] font-semibold">
               <span>
                 {t("Discount")}{" "}
-                {discountInfo?.name ? `(${discountInfo.value}% ${discountInfo.name})` : ""}
+                {discountInfo?.name
+                  ? `(${discountInfo.discountType === "fixed" ? formatEgp(discountInfo.value) : `${discountInfo.value}%`} ${discountInfo.name})`
+                  : ""}
               </span>
               <span>-{formatEgp(discountAmt)}</span>
             </div>

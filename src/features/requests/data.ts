@@ -24,8 +24,8 @@ export function mapApprovalRequest(item: DiscountApprovalRequestItem): ApprovalR
     orderId: orderLabel.startsWith("#") ? orderLabel : `#${orderLabel}`,
     requestedBy: item.requestedBy?.name || "-",
     discount: discountLabel,
-    approvedBy: item.respondedBy?.name || "-",
+    respondedBy: item.respondedBy?.name || "-",
     status,
-    date: item.updatedAt || item.createdAt || "",
+    date: item.respondedAt || item.updatedAt || item.createdAt || "",
   };
 }

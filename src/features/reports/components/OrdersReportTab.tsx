@@ -15,6 +15,7 @@ import OverviewCard from "@/shared/components/OverviewCard";
 import DefaultButton from "@/shared/components/DefaultButton";
 import DropdownSelect from "@/shared/components/DropdownSelect";
 import { api } from "@/config/api";
+import { showErrorToast } from "@/shared/utils/toast";
 import type { OrderType } from "../types";
 import ReportOrderDetailsDialog, {
   type ReportOrder,
@@ -124,15 +125,18 @@ const OrdersReportTab = ({
         setSummary(data.summary ?? null);
         setOrders(data.orders ?? []);
       })
-      .catch(() => {
+      .catch((error) => {
         setSummary(null);
         setOrders([]);
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load orders report"),
+        );
       })
       .finally(() => {
         setLoading(false);
         onInitialLoadComplete?.();
       });
-  }, [fromDate, toDate, orderType]);
+  }, [fromDate, toDate, orderType, t]);
 
   const handleExportCSV = () => {
     if (orders.length === 0) return;

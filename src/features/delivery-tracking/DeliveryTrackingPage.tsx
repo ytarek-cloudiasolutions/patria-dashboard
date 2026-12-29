@@ -55,7 +55,7 @@ const mapRider = (d: any, idx: number): Rider => ({
   status:
     d.status === "busy" ? "On-Route"
     : d.status === "active" ? "Active"
-    : "Delivered",
+    : "Offline",
   zone: (d.zones ?? [])[0] ?? "—",
   activeOrders: d.activeOrders ?? [],
   totalDelivered: d.totalDelivered ?? d.shiftDeliveriesCount ?? 0,
@@ -156,7 +156,7 @@ const DeliveryTrackingPage = () => {
   }, [loadRiders]);
 
   const overview = useMemo(() => {
-    const activeRiders = riders.filter((r) => r.status !== "Delivered").length;
+    const activeRiders = riders.filter((r) => r.status !== "Offline").length;
     const onRoute = riders.filter((r) => r.status === "On-Route").length;
     const activeOrders = riders.reduce((sum, r) => sum + r.activeOrders.length, 0);
     return { activeRiders, onRoute, activeOrders };

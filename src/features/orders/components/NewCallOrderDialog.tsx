@@ -199,6 +199,7 @@ const NewCallOrderDialog = ({
         const lastAddressStr = customer.lastAddress || defaultFormatted;
 
         const foundCustomer: CustomerLookup = {
+          id: customer._id || customer.id || customer.customerId,
           name: customer.name || "",
           phone: customer.phone || normalized,
           lastAddress: lastAddressStr,
@@ -306,6 +307,7 @@ const NewCallOrderDialog = ({
 
     onCreateOrder({
       id: `CALL-${now.getTime().toString().slice(-6)}`,
+      customerId: existing?.id,
       customerName: name.trim() || "Call Customer",
       customerPhone: phone.trim() || phoneQuery.trim() || "—",
       address: address.trim() || "—",

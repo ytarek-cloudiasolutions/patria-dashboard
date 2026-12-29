@@ -11,24 +11,25 @@ import {
 } from "@/shared/components/ui/table";
 import DeleteDialog from "@/shared/components/DeleteDialog";
 import { useTranslation } from "@/shared/i18n/useTranslation";
+import { showErrorToast } from "@/shared/utils/toast";
 import type { Coupon } from "../types";
 
 interface CouponsTableProps {
   coupons: Coupon[];
-  onStatusChange?: (couponId: number, newStatus: boolean) => void;
+  onStatusChange?: (couponId: string, newStatus: boolean) => void;
   onEdit?: (coupon: Coupon) => void;
-  onDelete?: (couponId: number) => void;
+  onDelete?: (couponId: string) => void;
 }
 
 const formatDuration = (startDate: string, endDate: string) => {
+  if (!startDate && !endDate) return "—";
   const start = new Date(startDate + "T00:00:00");
   const end = new Date(endDate + "T00:00:00");
-  const startDay = start.getDate();
-  const startMonth = start.toLocaleString("en-US", { month: "short" });
-  const endDay = end.getDate();
-  const endMonth = end.toLocaleString("en-US", { month: "short" });
-  const endYear = end.getFullYear();
-  return `${startDay} ${startMonth} → ${endDay} ${endMonth} ${endYear}`;
+  const formatDate = (date: Date) =>
+    Number.isNaN(date.getTime())
+      ? "—"
+      : `${date.getDate()} ${date.toLocaleString("en-US", { month: "short" })} ${date.getFullYear()}`;
+  return `${startDate ? formatDate(start) : "—"} → ${endDate ? formatDate(end) : "—"}`;
 };
 
 const CouponsTable = ({
@@ -39,12 +40,16 @@ const CouponsTable = ({
 }: CouponsTableProps) => {
   const { t } = useTranslation();
   const [deletingCoupon, setDeletingCoupon] = useState<Coupon | null>(null);
-  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const handleCopy = (code: string, id: number) => {
-    navigator.clipboard.writeText(code);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1500);
+  const handleCopy = async (code: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1500);
+    } catch {
+      showErrorToast(t("Failed to copy coupon code"));
+    }
   };
 
   const handleConfirmDelete = () => {

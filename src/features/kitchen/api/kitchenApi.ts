@@ -9,6 +9,7 @@ import type { Kitchen } from "../types";
 export const getKitchenOrders = async (kitchenType?: string) => {
   const response = await api.get<GetKitchenOrdersResponse>("/kitchen/orders", {
     params: kitchenType ? { kitchenType } : undefined,
+    headers: { "Cache-Control": "no-store" },
   });
   return response.data;
 };
@@ -23,7 +24,10 @@ export interface KitchenStation {
 }
 
 export const getKitchenStations = async () => {
-  const response = await api.get<{ stations: KitchenStation[] }>("/kitchen/stations");
+  const response = await api.get<{ stations: KitchenStation[] }>(
+    "/kitchen/stations",
+    { headers: { "Cache-Control": "no-store" } },
+  );
   return response.data.stations;
 };
 
@@ -49,7 +53,9 @@ export interface KitchenCreateUpdateRequest {
 // component state only (nothing persisted past a page refresh); this is the
 // real, backend-persisted list.
 export const getKitchens = async () => {
-  const response = await api.get<{ kitchens: Kitchen[] }>("/kitchens");
+  const response = await api.get<{ kitchens: Kitchen[] }>("/kitchens", {
+    headers: { "Cache-Control": "no-store" },
+  });
   return response.data.kitchens;
 };
 

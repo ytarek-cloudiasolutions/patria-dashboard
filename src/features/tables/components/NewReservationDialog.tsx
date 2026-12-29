@@ -17,6 +17,7 @@ import type { ReservationFormData } from "../types";
 import type { Reservation, Table } from "../store/tableTypes";
 import { getReservations } from "../api/tablesApi";
 import {
+  getTableErrorMessage,
   hasConflictingReservation,
   reservationsForTable,
 } from "../utils/tableHelpers";
@@ -79,7 +80,20 @@ const NewReservationDialog = ({
   // fetched independently of the page's own date-filtered list (a separate
   // concern, shown behind the dialog) so changing the date here doesn't
   // clobber what the Tables page's "Today's Reservations" list is showing.
-  const [reservationsForDate, setReservationsForDate] = useState<Reservation[]>([]);
+  const [reservationAvailability, setReservationAvailability] = useState<{
+    date: string;
+    reservations: Reservation[];
+    error: string | null;
+  } | null>(null);
+  const [reservationFetchAttempt, setReservationFetchAttempt] = useState(0);
+  const currentAvailability =
+    reservationAvailability?.date === form.date ? reservationAvailability : null;
+  const reservationsForDate = useMemo(
+    () => currentAvailability?.reservations ?? [],
+    [currentAvailability],
+  );
+  const isLoadingReservations = open && !!form.date && !currentAvailability;
+  const reservationsLoadError = currentAvailability?.error ?? null;
 
   useEffect(() => {
     if (open) {
@@ -94,28 +108,31 @@ const NewReservationDialog = ({
   }, [open]);
 
   useEffect(() => {
-    // The open-effect above always sets a date as soon as the dialog opens,
-    // so this only ever skips the fetch while actually closed.
     if (!open || !form.date) return;
     let cancelled = false;
-    getReservations(form.date)
+    const date = form.date;
+    getReservations(date)
       .then((res) => {
-        // Response shape is flat (sendSuccess returns the data object
-        // directly), but typed as the nested ApiResponse wrapper — same
-        // dual-shape defensiveness tablesSaga.ts's handleGetReservations
-        // already needs for this same endpoint.
-        const flat = res as unknown as { reservations?: Reservation[] };
-        const nested = res as unknown as { data?: { reservations?: Reservation[] } };
-        const list = flat.reservations || nested.data?.reservations || [];
-        if (!cancelled) setReservationsForDate(Array.isArray(list) ? list : []);
+        if (!cancelled) {
+          setReservationAvailability({
+            date,
+            reservations: res.data,
+            error: null,
+          });
+        }
       })
-      .catch(() => {
-        if (!cancelled) setReservationsForDate([]);
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setReservationAvailability({
+          date,
+          reservations: [],
+          error: getTableErrorMessage(error),
+        });
       });
     return () => {
       cancelled = true;
     };
-  }, [open, form.date]);
+  }, [open, form.date, reservationFetchAttempt]);
 
   // A table someone could pick is "unavailable" only for the SPECIFIC
   // date+time that actually conflicts with an existing reservation on it
@@ -140,16 +157,29 @@ const NewReservationDialog = ({
       return {
         value: tbl._id,
         label,
-        disabled: tbl.status === "occupied" || conflicts,
+        disabled:
+          isLoadingReservations ||
+          reservationsLoadError !== null ||
+          tbl.status === "occupied" ||
+          conflicts,
       };
     });
-  }, [tables, reservationsForDate, form.date, form.time, t]);
+  }, [
+    tables,
+    reservationsForDate,
+    form.date,
+    form.time,
+    isLoadingReservations,
+    reservationsLoadError,
+    t,
+  ]);
 
   const set = <K extends keyof ReservationFormData>(
     key: K,
     value: ReservationFormData[K],
   ) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    if (key === "date") setReservationAvailability(null);
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: "" }));
   };
 
@@ -332,6 +362,28 @@ const NewReservationDialog = ({
                   <p className="mt-1 text-[13px] text-[#C90000]">
                     {errors.table}
                   </p>
+                )}
+                {isLoadingReservations && (
+                  <p className="mt-1 text-[13px] text-[#8B8B8B]">
+                    {t("Checking table availability...")}
+                  </p>
+                )}
+                {reservationsLoadError && (
+                  <div className="mt-1 flex items-center justify-between gap-3">
+                    <p className="text-[13px] text-[#C90000]">
+                      {t("Failed to load reservations")}: {reservationsLoadError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReservationAvailability(null);
+                        setReservationFetchAttempt((attempt) => attempt + 1);
+                      }}
+                      className="shrink-0 text-[13px] font-semibold text-primary underline"
+                    >
+                      {t("Retry")}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>

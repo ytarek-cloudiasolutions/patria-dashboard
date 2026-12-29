@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/ui/button";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import type { DiscountOfferItem } from "./SelectDiscountOfferDialog";
 import loadingDotsAnimation from "@/assets/animations/loading-dots.json";
+import { formatEgp } from "../utils";
 
 interface AwaitingManagerApprovalDialogProps {
   open: boolean;
@@ -29,6 +30,10 @@ const AwaitingManagerApprovalDialog = ({
 
   const discountValue = offer?.value ?? 20;
   const discountName = offer?.name || "Discount";
+  const formattedDiscount =
+    offer?.discountType === "fixed"
+      ? formatEgp(discountValue)
+      : `${discountValue}%`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -56,7 +61,7 @@ const AwaitingManagerApprovalDialog = ({
           {/* Description text */}
           <div className="flex flex-col items-center gap-4 text-center px-4">
             <p className="text-[14px] font-semibold text-black tracking-[0.28px] leading-relaxed">
-              {t("We have sent the")} {discountValue}% {t("discount request")} ({discountName}){" "}
+              {t("We have sent the")} {formattedDiscount} {t("discount request")} ({discountName}){" "}
               {t("to the manager/super admin—notifications have been sent via the system and WhatsApp.")}
             </p>
             <p className="text-[14px] font-medium text-[#595959] tracking-[0.28px] leading-relaxed">

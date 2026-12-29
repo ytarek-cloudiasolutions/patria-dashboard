@@ -12,6 +12,7 @@ import type { Order } from "@/features/orders/types";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { cn } from "@/lib/utils";
 import type { Table } from "../store/tableTypes";
+import { getTableErrorMessage } from "../utils/tableHelpers";
 
 const SECTION_DISPLAY: Record<string, string> = {
   main_hall: "Main Hall",
@@ -86,17 +87,44 @@ interface TableOrdersDialogProps {
 
 const TableOrdersDialog = ({ table, onOpenChange }: TableOrdersDialogProps) => {
   const { t } = useTranslation();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [orderLookup, setOrderLookup] = useState<{
+    tableNumber: number;
+    orders: Order[];
+    error: string | null;
+  } | null>(null);
+  const tableNumber = table?.number;
+  const currentLookup =
+    orderLookup?.tableNumber === tableNumber ? orderLookup : null;
+  const orders = currentLookup?.orders ?? [];
+  const loadError = currentLookup?.error ?? null;
+  const isLoading = tableNumber !== undefined && !currentLookup;
 
   useEffect(() => {
-    if (!table) return;
-    setIsLoading(true);
-    getOrders({ tableNumber: table.number })
-      .then((res) => setOrders(mapOrders(res.data ?? [])))
-      .catch(() => setOrders([]))
-      .finally(() => setIsLoading(false));
-  }, [table]);
+    if (tableNumber === undefined) return;
+    let cancelled = false;
+    getOrders({ tableNumber })
+      .then((res) => {
+        if (!cancelled) {
+          setOrderLookup({
+            tableNumber,
+            orders: mapOrders(res.data ?? []),
+            error: null,
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setOrderLookup({
+            tableNumber,
+            orders: [],
+            error: getTableErrorMessage(error),
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tableNumber]);
 
   return (
     <Dialog open={!!table} onOpenChange={onOpenChange}>
@@ -113,6 +141,10 @@ const TableOrdersDialog = ({ table, onOpenChange }: TableOrdersDialogProps) => {
             <div className="flex items-center justify-center py-16">
               <Loader2 className="size-8 animate-spin text-primary" />
             </div>
+          ) : loadError ? (
+            <p className="py-8 text-center text-[14px] text-[#C90000]">
+              {t("Failed to load orders")}: {loadError}
+            </p>
           ) : orders.length === 0 ? (
             <p className="py-8 text-center text-[14px] text-[#8B8B8B]">
               {t("No orders for this table yet.")}

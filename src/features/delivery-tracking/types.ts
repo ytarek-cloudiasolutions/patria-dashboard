@@ -1,4 +1,4 @@
-export type RiderStatus = "On-Route" | "Active" | "Delivered";
+export type RiderStatus = "On-Route" | "Active" | "Offline";
 
 export type OrderStatus =
   | "Order Placed"

@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState } from "@/app/store";
 import { offersActions } from "../store/offersSlice";
-import type { GetOffersRequest, CreateOfferRequest } from "../store/offerTypes";
+import type { GetOffersRequest, OfferWriteRequest } from "../store/offerTypes";
 
 export const useOffers = () => {
   const dispatch = useDispatch();
@@ -21,14 +21,14 @@ export const useOffers = () => {
   );
 
   const createNewOffer = useCallback(
-    (data: CreateOfferRequest) => {
+    (data: OfferWriteRequest) => {
       dispatch(offersActions.createOfferRequest(data));
     },
     [dispatch],
   );
 
   const updateOfferInfo = useCallback(
-    (id: string, data: CreateOfferRequest) => {
+    (id: string, data: OfferWriteRequest) => {
       dispatch(offersActions.updateOfferRequest({ id, data }));
     },
     [dispatch],

@@ -3,8 +3,8 @@ import { FileDown, Banknote, Box, TrendingDown, CircleDollarSign } from "lucide-
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import OverviewCard from "@/shared/components/OverviewCard";
 import DefaultButton from "@/shared/components/DefaultButton";
-import { useInventory } from "@/features/inventory/hooks/useInventory";
 import { api } from "@/config/api";
+import { showErrorToast } from "@/shared/utils/toast";
 
 const TH = "px-4 py-3.5 text-[13px] font-semibold text-[#28293D] uppercase tracking-wide";
 const TD = "px-4 py-4 text-[14px] text-[#28293D]";
@@ -32,7 +32,6 @@ interface InventoryProduct {
 interface InventoryStats {
   totalProducts?: number;
   inventoryValue?: number;
-  inventoryCost?: number;
   lowStock?: number;
   outOfStock?: number;
 }
@@ -41,7 +40,6 @@ const InventoryReportTab = ({
   warehouse,
 }: InventoryReportTabProps) => {
   const { t } = useTranslation();
-  const { items: reduxItems, stats: reduxStats, getInventoryList } = useInventory();
   const [products, setProducts] = useState<InventoryProduct[]>([]);
   const [stats, setStats] = useState<InventoryStats>({});
   const [loading, setLoading] = useState(true);
@@ -55,37 +53,26 @@ const InventoryReportTab = ({
       .get("/inventory", { params })
       .then((res) => {
         const data = res.data?.data ?? res.data ?? {};
-        if (data.products && Array.isArray(data.products)) {
-          setProducts(data.products);
-        }
-        if (data.stats) {
-          setStats(data.stats);
-        }
+        setProducts(Array.isArray(data.products) ? data.products : []);
+        setStats(data.stats ?? {});
       })
-      .catch(() => {
-        getInventoryList();
+      .catch((error) => {
+        setProducts([]);
+        setStats({});
+        showErrorToast(
+          error?.response?.data?.message || t("Failed to load inventory report"),
+        );
       })
       .finally(() => setLoading(false));
-  }, [warehouse, getInventoryList]);
+  }, [warehouse, t]);
 
-  const displayProducts: InventoryProduct[] =
-    products.length > 0
-      ? products
-      : reduxItems.map((item) => ({
-          _id: String(item.id),
-          id: String(item.id),
-          name: item.name,
-          category: item.category,
-          currentQuantity: item.currentQuantity,
-          minimumQuantity: item.minimumQuantity,
-          status: item.status,
-        }));
+  const displayProducts = products;
 
   const displayStats = {
-    inventoryValue: stats.inventoryValue ?? reduxStats.inventoryValue ?? 0,
-    totalProducts: stats.totalProducts ?? reduxStats.totalProducts ?? displayProducts.length,
-    lowStock: stats.lowStock ?? reduxStats.lowStock ?? displayProducts.filter((p) => (p.status ?? "").toLowerCase().includes("low")).length,
-    inventoryCost: stats.inventoryCost ?? stats.outOfStock ?? reduxStats.outOfStock ?? displayProducts.filter((p) => (p.status ?? "").toLowerCase().includes("out")).length,
+    inventoryValue: stats.inventoryValue ?? 0,
+    totalProducts: stats.totalProducts ?? displayProducts.length,
+    lowStock: stats.lowStock ?? 0,
+    outOfStock: stats.outOfStock ?? 0,
   };
 
   const getStatusBadge = (statusStr: string) => {
@@ -158,7 +145,7 @@ const InventoryReportTab = ({
         />
         <OverviewCard
           data={{
-            title: t("Total Units"),
+            title: t("Total Products"),
             value: String(displayStats.totalProducts),
             badgeColor: "bg-[#EDF4FB]",
             iconColor: "text-blue-500",
@@ -176,8 +163,8 @@ const InventoryReportTab = ({
         />
         <OverviewCard
           data={{
-            title: t("Inventory Cost"),
-            value: `EGP ${displayStats.inventoryCost.toLocaleString()}`,
+            title: t("Out of stock"),
+            value: String(displayStats.outOfStock),
             badgeColor: "bg-[#C90000]",
             iconColor: "text-white",
             icon: <CircleDollarSign className="size-5 text-white" />,

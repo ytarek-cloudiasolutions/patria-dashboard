@@ -12,21 +12,19 @@ import DefaultButton from "@/shared/components/DefaultButton";
 import DropdownSelect from "@/shared/components/DropdownSelect";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { cn } from "@/lib/utils";
-import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
-import type { StaffTabUser, StaffTabOrder } from "../types";
+import { showErrorToast } from "@/shared/utils/toast";
+import type { StaffTabUser } from "../types";
 
 interface StaffTabStatementDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   user: StaffTabUser | null;
-  onUpdateUser?: (updated: StaffTabUser) => void;
 }
 
 export const StaffTabStatementDialog = ({
   open,
   onOpenChange,
   user,
-  onUpdateUser,
 }: StaffTabStatementDialogProps) => {
   const { t } = useTranslation();
   const [paymentMode, setPaymentMode] = useState<"specific" | "amount">("specific");
@@ -97,69 +95,9 @@ export const StaffTabStatementDialog = ({
   };
 
   const handleConfirmPayment = () => {
-    if (paymentMode === "specific") {
-      if (selectedOrderIds.size === 0) {
-        showErrorToast(t("Please select at least one order to pay"));
-        return;
-      }
-
-      const updatedOrders: StaffTabOrder[] = user.orders.map((o) => {
-        if (selectedOrderIds.has(o.id) && o.status === "Unpaid") {
-          return { ...o, status: "Paid" };
-        }
-        return o;
-      });
-
-      const newRemainingUnpaid = updatedOrders.filter((o) => o.status === "Unpaid");
-      const newPaid = user.paid + selectedTotal;
-      const newBalance = Math.max(0, user.balance - selectedTotal);
-
-      const updatedUser: StaffTabUser = {
-        ...user,
-        paid: Number(newPaid.toFixed(2)),
-        balance: Number(newBalance.toFixed(2)),
-        unpaidOrders: newRemainingUnpaid.length,
-        orders: updatedOrders,
-      };
-
-      onUpdateUser?.(updatedUser);
-      showSuccessToast(t("Payment confirmed successfully"));
-      onOpenChange(false);
-    } else {
-      const amt = parseFloat(customAmount);
-      if (isNaN(amt) || amt <= 0) {
-        showErrorToast(t("Please enter a valid amount"));
-        return;
-      }
-
-      // Deduct from oldest unpaid order first
-      let remainingPayment = amt;
-      const updatedOrders: StaffTabOrder[] = user.orders.map((o) => {
-        if (o.status === "Unpaid" && remainingPayment > 0) {
-          if (remainingPayment >= o.price) {
-            remainingPayment -= o.price;
-            return { ...o, status: "Paid" };
-          }
-        }
-        return o;
-      });
-
-      const newRemainingUnpaid = updatedOrders.filter((o) => o.status === "Unpaid");
-      const newPaid = user.paid + amt;
-      const newBalance = Math.max(0, user.balance - amt);
-
-      const updatedUser: StaffTabUser = {
-        ...user,
-        paid: Number(newPaid.toFixed(2)),
-        balance: Number(newBalance.toFixed(2)),
-        unpaidOrders: newRemainingUnpaid.length,
-        orders: updatedOrders,
-      };
-
-      onUpdateUser?.(updatedUser);
-      showSuccessToast(t("Payment confirmed successfully"));
-      onOpenChange(false);
-    }
+    showErrorToast(
+      t("Staff tab payments cannot be recorded because the API has no payment endpoint"),
+    );
   };
 
   return (

@@ -73,6 +73,14 @@ const kitchenSlice = createSlice({
       action: PayloadAction<{ order: KitchenOrder; message?: string }>,
     ) => {
       state.loading.update = false;
+      if (!["pending", "confirmed", "preparing"].includes(action.payload.order.status)) {
+        state.kitchenOrders = state.kitchenOrders.filter(
+          (order) => order._id !== action.payload.order._id,
+        );
+        state.successMessage = action.payload.message ?? "Order status updated";
+        return;
+      }
+
       const idx = state.kitchenOrders.findIndex(
         (o) => o._id === action.payload.order._id,
       );

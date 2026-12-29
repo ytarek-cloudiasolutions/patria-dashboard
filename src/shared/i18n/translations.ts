@@ -316,6 +316,8 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   Kitchens: "المطابخ",
   "Manage kitchen stations and oversee live operations":
     "إدارة محطات المطبخ ومتابعة العمليات المباشرة",
+  "Kitchen status updates are temporarily paused because the API updates every item on an order, including items assigned to other stations.":
+    "تم إيقاف تحديث حالة المطبخ مؤقتًا لأن واجهة البرمجة تحدّث جميع عناصر الطلب، بما فيها العناصر المخصّصة لمحطات أخرى.",
   Active: "نشط",
   Busy: "مشغول",
   "Active Orders": "الطلبات النشطة",
@@ -492,6 +494,8 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Total No. of Coupons": "إجمالي عدد الكوبونات",
   "Inactive Coupons": "الكوبونات غير النشطة",
   "All Categories": "كل الفئات",
+  "All Types": "كل الأنواع",
+  "Search coupon codes...": "ابحث عن أكواد الكوبونات...",
   "Percentage (%)": "نسبة مئوية (%)",
   "Fixed Price (EGP)": "سعر ثابت (ج.م)",
   // Coupons table headers
@@ -502,6 +506,15 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "NO. OF USAGE": "عدد مرات الاستخدام",
   DURATION: "المدة",
   "No coupons found.": "لا توجد كوبونات.",
+  "Failed to load coupons": "فشل تحميل الكوبونات",
+  "Failed to copy coupon code": "فشل نسخ كود الكوبون",
+  "Coupon created": "تم إنشاء الكوبون",
+  "Coupon updated": "تم تحديث الكوبون",
+  "Coupon deleted": "تم حذف الكوبون",
+  "Coupon status updated": "تم تحديث حالة الكوبون",
+  "Failed to save coupon": "فشل حفظ الكوبون",
+  "Failed to update coupon": "فشل تحديث الكوبون",
+  "Failed to delete coupon": "فشل حذف الكوبون",
   // Create coupon form / dialog
   "Edit Coupon": "تعديل الكوبون",
   "Create a New Coupon": "إنشاء كوبون جديد",
@@ -512,6 +525,13 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   Optional: "اختياري",
   "Maximum Usage": "الحد الأقصى للاستخدام",
   "Optional — 0 means unlimited": "اختياري — 0 يعني غير محدود",
+  "Enter a valid non-negative amount": "أدخل مبلغاً صحيحاً غير سالب",
+  "Enter a valid non-negative whole number": "أدخل رقماً صحيحاً كاملاً غير سالب",
+  "Discount code is required": "كود الخصم مطلوب",
+  "Discount value is required": "قيمة الخصم مطلوبة",
+  "Enter a valid positive number": "أدخل رقماً موجباً صحيحاً",
+  "Percentage cannot exceed 100": "لا يمكن أن تتجاوز النسبة 100",
+  "End date must be after start date": "يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء",
 
   // Inventory module
   "All Warehouses": "كل المستودعات",
@@ -1378,12 +1398,16 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Remaining amount": "المبلغ المتبقي",
   "Failed to load staff": "تعذر تحميل الموظفين",
   "Failed to load employee account balances": "تعذر تحميل أرصدة حسابات الموظفين",
+  "No staff available": "لا يوجد موظفون متاحون",
   "Staff Name": "اسم الموظف",
   "Select Position": "اختر المنصب",
   "Confirm Order": "تأكيد الطلب",
 
   // POS — employee accounts
   "Employee accounts": "حسابات الموظفين",
+  "Failed to load employee accounts": "تعذر تحميل حسابات الموظفين",
+  "Failed to load discounts": "تعذر تحميل الخصومات",
+  "No discounts available": "لا توجد خصومات متاحة",
   "days left": "يوم متبقٍ",
   Remaining: "المتبقي",
   "pay book": "سجل الدفع",
@@ -1399,6 +1423,8 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Pending orders": "الطلبات المعلقة",
   "Search table...": "ابحث عن طاولة...",
   "No pending orders found": "لا توجد طلبات معلقة",
+  "Failed to load pending orders": "تعذر تحميل الطلبات المعلقة",
+  "Customer search failed. Please try again.": "تعذر البحث عن العميل. يرجى المحاولة مرة أخرى",
   "New Order": "طلب جديد",
 
   // Products module
@@ -1407,6 +1433,7 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Ready-made (sold directly)": "جاهز (يُباع مباشرةً)",
   "Manufactured (from components – automatically deducted)": "مصنّع (من مكونات – يُخصم تلقائياً)",
   "Manufactured via work order": "مصنّع بأمر تشغيل",
+  "Failed to load products": "فشل تحميل المنتجات",
   "Raw materials": "مواد خام",
   "Raw material": "مادة خام",
   "Service": "خدمة",
@@ -1781,6 +1808,8 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Failed to update status": "فشل تحديث الحالة",
   "Cashier discount deleted successfully": "تم حذف خصم الكاشير بنجاح",
   "Failed to delete cashier discount": "فشل حذف خصم الكاشير",
+  "Failed to load cashier discounts": "فشل تحميل خصومات الكاشير",
+  "WhatsApp messages sent": "رسائل واتساب مرسلة",
   discount: "خصم",
 
   // POS Discount Approval Dialogs
@@ -1831,6 +1860,7 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   "Description (AR)": "الوصف (بالعربية)",
   "Product Name (EN) is required": "اسم المنتج (بالإنجليزية) مطلوب",
   "Product Name (AR) is required": "اسم المنتج (بالعربية) مطلوب",
+  "Raw Ingredients category not found": "لم يتم العثور على فئة المكونات الخام",
   "Select Unit": "اختر الوحدة",
   "Category Name (EN)": "اسم الفئة (بالإنجليزية)",
   "Category Name (AR)": "اسم الفئة (بالعربية)",
@@ -1969,10 +1999,13 @@ export const AR_TRANSLATIONS: Record<string, string> = {
   // Approval Requests
   "Approval Requests": "طلبات الموافقة",
   "Discount and manager-approval requests sent from POS": "طلبات الخصم وموافقة المدير المرسلة من نظام نقاط البيع",
+  "Failed to load approval requests": "تعذر تحميل طلبات الموافقة",
+  Retry: "إعادة المحاولة",
   "ORDER ID": "رقم الطلب",
   "COMPANY": "الشركة",
   "DISCOUNT": "الخصم",
   "APPROVED BY": "تمت الموافقة بواسطة",
+  "RESPONDED BY": "تم الرد بواسطة",
   "No approval requests found": "لا توجد طلبات موافقة",
   "Bibliotheca Alexandrina": "مكتبة الإسكندرية",
   "CloudiaSolutions": "كلاوديا سوليوشنز",

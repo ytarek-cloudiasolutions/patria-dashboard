@@ -53,6 +53,19 @@ const ProductsCards = ({
       {products.map((product) => {
         const isAvailable = product.available !== false && product.isActive !== false;
         const isToggling = togglingProductId === product.id;
+        const productType = product.productType?.toLowerCase();
+        const productTypeLabel =
+          productType === "manufactured_work_order"
+            ? language === "ar"
+              ? "مصنّع (أمر تشغيل)"
+              : "Manufactured (Work Order)"
+            : productType === "factory" || productType === "manufactured"
+              ? language === "ar"
+                ? "مصنع"
+                : "Manufactured"
+              : language === "ar"
+                ? "جاهز"
+                : "Ready";
 
         return (
           <div
@@ -74,19 +87,13 @@ const ProductsCards = ({
                 <Box className="size-12 text-[#A1A1AA]" />
               )}
 
-              {/* Manufactured / Product Type Badge (Top-Left) */}
+              {/* Product Selection Checkbox */}
               <div className={`absolute left-2 top-2 z-20 rounded-[10px] p-1 ${selectedIds.includes(product.id) ? "bg-[#624F1C1A]" : ""}`}>
                 <Checkbox checked={selectedIds.includes(product.id)} onCheckedChange={(checked) => onSelectedIdsChange(checked === true ? [...new Set([...selectedIds, product.id])] : selectedIds.filter((id) => id !== product.id))} aria-label={`Select ${product.name}`} className="size-5 cursor-pointer rounded-[5.994px] border-[#8F6900] bg-white shadow-[0_1.998px_3.996px_0_rgba(27,28,29,0.04)]" />
               </div>
               <div className="absolute right-2 top-3.5 z-10">
                 <span className="inline-flex items-center rounded-full border border-[#004EF9] bg-[#EDF4FB] px-2 py-0.5 text-[10px] font-semibold text-[#3574FF] tracking-[0.20px]">
-                  {product.productType === "factory" || product.productType === "manufactured" || product.productType === "manufactured_work_order"
-                    ? language === "ar"
-                      ? "مصنع"
-                      : "Manufactured"
-                    : language === "ar"
-                      ? "جاهز"
-                      : "Ready"}
+                  {productTypeLabel}
                 </span>
               </div>
             </div>

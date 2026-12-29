@@ -66,8 +66,10 @@ const financialSlice = createSlice({
         totalRevenue: action.payload.totalRevenue ?? 0,
         totalExpenses: action.payload.totalExpenses ?? 0,
         netProfit: action.payload.netProfit ?? 0,
-        // Backend sends profitMargin as a string like "5.23%" — parseFloat handles both string and number
-        profitMargin: parseFloat(String(action.payload.profitMargin)) || 0,
+        profitMargin:
+          typeof action.payload.profitMargin === "string"
+            ? action.payload.profitMargin
+            : `${action.payload.profitMargin ?? 0}%`,
         totalInventoryValue: action.payload.totalInventoryValue ?? 0,
         lowStockItems: action.payload.lowStockItems ?? 0,
         outOfStock: action.payload.outOfStock ?? 0,

@@ -2,7 +2,7 @@ import type { Coupon } from "./types";
 
 export const MOCK_COUPONS: Coupon[] = [
   {
-    id: 1,
+    id: "1",
     code: "WELCOME20",
     discountType: "fixed",
     discountValue: 50,
@@ -14,7 +14,7 @@ export const MOCK_COUPONS: Coupon[] = [
     isActive: true,
   },
   {
-    id: 2,
+    id: "2",
     code: "RMDKAREEM",
     discountType: "percentage",
     discountValue: 20,
@@ -26,7 +26,7 @@ export const MOCK_COUPONS: Coupon[] = [
     isActive: false,
   },
   {
-    id: 3,
+    id: "3",
     code: "FIRST30",
     discountType: "percentage",
     discountValue: 30,
@@ -38,7 +38,7 @@ export const MOCK_COUPONS: Coupon[] = [
     isActive: true,
   },
   {
-    id: 4,
+    id: "4",
     code: "EIDMUBARAK",
     discountType: "percentage",
     discountValue: 15,
@@ -50,7 +50,7 @@ export const MOCK_COUPONS: Coupon[] = [
     isActive: false,
   },
   {
-    id: 5,
+    id: "5",
     code: "NEWUSER10",
     discountType: "fixed",
     discountValue: 30,

@@ -17,7 +17,6 @@ export interface ApiShift {
 
 export interface OpenShiftRequest {
   openingBalance?: number;
-  openingCash?: number;
   notes?: string;
 }
 
@@ -30,7 +29,6 @@ export interface OpenShiftResponse {
 export interface CloseShiftRequest {
   shiftId: string;
   closingBalance: number;
-  closingCash?: number;
   notes?: string;
 }
 

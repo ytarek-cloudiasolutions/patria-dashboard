@@ -1,3 +1,5 @@
+import type { KitchenOrder } from "../store/kitchenTypes";
+
 /**
  * Consistently formats the human-readable display ID for a kitchen order.
  * E.g. "ORD-299556" -> "#ORD-299556", "#ORD-101" -> "#ORD-101",
@@ -16,5 +18,14 @@ export function formatKitchenOrderId(order: {
 
   if (!raw) return "";
   return raw.startsWith("#") ? raw : `#${raw}`;
+}
+
+export function getKitchenOrderTableLabel(
+  order: Pick<KitchenOrder, "tableId">,
+): string | null {
+  const table = order.tableId;
+  if (!table) return null;
+  if (typeof table === "string") return table;
+  return table.number === undefined ? table._id ?? null : String(table.number);
 }
 

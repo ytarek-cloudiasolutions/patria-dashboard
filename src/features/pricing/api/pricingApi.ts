@@ -36,12 +36,12 @@ const ADJ_TYPE_FROM_BACKEND: Record<string, AdjustmentType> = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapRule(r: any): PricingRule {
   return {
-    id: r._id as unknown as number,
+    id: String(r._id ?? r.id ?? ""),
     name: r.name ?? "",
     type: RULE_TYPE_FROM_BACKEND[r.type] ?? "Bulk Discount",
     adjustmentType: ADJ_TYPE_FROM_BACKEND[r.adjustmentType] ?? "Percentage %",
     value: r.value ?? 0,
-    minimumQuantity: r.minQuantity ?? 0,
+    minimumQuantity: r.minQuantity ?? 1,
   };
 }
 
@@ -66,11 +66,11 @@ function mapPriceList(l: any): WholesalePriceList {
     },
   );
   return {
-    id: l._id as unknown as number,
+    id: String(l._id ?? l.id ?? ""),
     name: l.name ?? "",
     customerSegment: l.customerRole ?? "",
     products,
-    authorized: l.isActive !== false,
+    isActive: l.isActive !== false,
   };
 }
 
@@ -134,7 +134,7 @@ export async function deletePricingRule(id: string): Promise<void> {
 }
 
 export async function updatePricingRule(
-  id: string | number,
+  id: string,
   data: PricingRuleFormData,
 ): Promise<PricingRule> {
   const body = {
@@ -164,7 +164,7 @@ export async function createPriceList(
   };
   const { data: res } = await api.post("/pricing/pricelists", body);
   const list = mapPriceList((res as { priceList: unknown }).priceList);
-  return { ...list, products: data.products, authorized: true };
+  return { ...list, products: data.products, isActive: true };
 }
 
 export async function deletePriceList(id: string): Promise<void> {
@@ -172,7 +172,7 @@ export async function deletePriceList(id: string): Promise<void> {
 }
 
 export async function updatePriceList(
-  id: string | number,
+  id: string,
   data: PriceListFormData,
 ): Promise<WholesalePriceList> {
   const body = {
@@ -182,5 +182,5 @@ export async function updatePriceList(
   };
   const { data: res } = await api.put(`/pricing/pricelists/${id}`, body);
   const list = mapPriceList((res as { priceList: unknown }).priceList);
-  return { ...list, products: data.products, authorized: true };
+  return { ...list, products: data.products, isActive: true };
 }

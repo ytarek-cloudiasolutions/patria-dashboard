@@ -4,6 +4,7 @@ import HeaderLayout from "@/layouts/HeaderLayout";
 import DefaultButton from "@/shared/components/DefaultButton";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import DeleteDialog from "@/shared/components/DeleteDialog";
+import { showErrorToast, showSuccessToast } from "@/shared/utils/toast";
 
 import CreatePricingRuleDialog from "./components/CreatePricingRuleDialog";
 import NewPriceListDialog from "./components/NewPriceListDialog";
@@ -55,17 +56,27 @@ const PricingPage = () => {
   const [listToDelete, setListToDelete] = useState<WholesalePriceList | null>(null);
   const [hasLoaded, setHasLoaded] = useState(false);
 
-  const loadPricingData = (range: PricingDateRangeType = dateRange) => {
-    fetchPricing(range)
-      .then((res) => {
-        setRules(res.rules);
-        setWholesaleLists(res.priceLists);
-        setStats(res.stats);
-      })
-      .catch(() => { })
-      .finally(() => {
-        setHasLoaded(true);
+  const loadPricingData = async (range: PricingDateRangeType = dateRange) => {
+    try {
+      const res = await fetchPricing(range);
+      setRules(res.rules);
+      setWholesaleLists(res.priceLists);
+      setStats(res.stats);
+    } catch (error: any) {
+      setRules([]);
+      setWholesaleLists([]);
+      setStats({
+        activeRulesCount: 0,
+        priceListsCount: 0,
+        avgDiscountRate: 0,
+        monthlyRevenue: 0,
       });
+      showErrorToast(
+        error?.response?.data?.message || t("Failed to load pricing data"),
+      );
+    } finally {
+      setHasLoaded(true);
+    }
   };
 
   useEffect(() => {
@@ -73,47 +84,77 @@ const PricingPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateRange.from, dateRange.to]);
 
-  const handleSaveRule = (data: PricingRuleFormData) => {
-    if (editingRule) {
-      updatePricingRule(editingRule.id, data).then(() => {
-        loadPricingData();
-        setEditingRule(null);
-      });
-    } else {
-      createPricingRule(data).then(() => {
-        loadPricingData();
-      });
+  const handleSaveRule = async (data: PricingRuleFormData) => {
+    try {
+      if (editingRule) await updatePricingRule(editingRule.id, data);
+      else await createPricingRule(data);
+      showSuccessToast(t(editingRule ? "Pricing rule updated" : "Pricing rule created"));
+      await loadPricingData();
+      return true;
+    } catch (error: any) {
+      showErrorToast(
+        error?.response?.data?.message || t("Failed to save pricing rule"),
+      );
+      return false;
     }
   };
 
-  const handleSaveList = (data: PriceListFormData) => {
-    if (editingList) {
-      updatePriceList(editingList.id, data).then(() => {
-        loadPricingData();
-        setEditingList(null);
-      });
-    } else {
-      createPriceList(data).then(() => {
-        loadPricingData();
-      });
+  const handleSaveList = async (data: PriceListFormData) => {
+    const segmentAlreadyExists = wholesaleLists.some(
+      (list) =>
+        list.customerSegment === data.customerSegment &&
+        list.id !== editingList?.id,
+    );
+    if (segmentAlreadyExists) {
+      showErrorToast(
+        t("A price list already exists for this customer segment. Edit the existing list instead."),
+      );
+      return false;
+    }
+
+    try {
+      if (editingList) await updatePriceList(editingList.id, data);
+      else await createPriceList(data);
+      showSuccessToast(t(editingList ? "Price list updated" : "Price list created"));
+      await loadPricingData();
+      return true;
+    } catch (error: any) {
+      showErrorToast(
+        error?.response?.data?.message || t("Failed to save price list"),
+      );
+      return false;
     }
   };
 
   const handleConfirmDeleteRule = () => {
     if (ruleToDelete) {
-      deletePricingRule(String(ruleToDelete.id)).then(() => {
-        loadPricingData();
-        setRuleToDelete(null);
-      });
+      deletePricingRule(ruleToDelete.id)
+        .then(() => {
+          showSuccessToast(t("Pricing rule deleted"));
+          void loadPricingData();
+          setRuleToDelete(null);
+        })
+        .catch((error: any) =>
+          showErrorToast(
+            error?.response?.data?.message || t("Failed to delete pricing rule"),
+          ),
+        );
     }
   };
 
   const handleConfirmDeleteList = () => {
     if (listToDelete) {
-      deletePriceList(String(listToDelete.id)).then(() => {
-        loadPricingData();
-        setListToDelete(null);
-      });
+      deletePriceList(listToDelete.id)
+        .then(() => {
+          showSuccessToast(t("Price list deleted"));
+          void loadPricingData();
+          setListToDelete(null);
+        })
+        .catch((error: any) =>
+          showErrorToast(
+            error?.response?.data?.message || t("Failed to delete price list"),
+          ),
+        );
     }
   };
 

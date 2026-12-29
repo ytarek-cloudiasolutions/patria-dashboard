@@ -57,7 +57,7 @@ export interface ComboChoiceGroup {
   title: string;
   titleAr: string;
   required: boolean;
-  quantity: number;
+  quantity?: number;
   options: ComboChoiceOption[];
 }
 
@@ -74,6 +74,19 @@ export interface ComboDeal {
   type: string;
   items: ComboItem[];
   isActive: boolean;
+}
+
+export type ComboWriteItem = ComboFixedItem | Omit<ComboChoiceGroup, "quantity">;
+
+export interface ComboWriteRequest {
+  name: string;
+  nameAr: string;
+  description: string;
+  descriptionAr: string;
+  price: number;
+  originalPrice?: number;
+  type: string;
+  items: ComboWriteItem[];
 }
 
 export interface OfferFormData {

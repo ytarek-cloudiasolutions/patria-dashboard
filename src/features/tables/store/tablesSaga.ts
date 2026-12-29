@@ -33,14 +33,15 @@ import type {
 function* handleGetTables() {
   try {
     const response: GetTablesResponse = yield call(getTables);
-    const body = (response as any).data || response;
-    const tablesList = body.data || body.tables || body || [];
-    const pagination = body.pagination || null;
+    const tables = response.tables ?? response.data;
+    if (!Array.isArray(tables)) {
+      throw new Error("GET /tables returned an invalid table list");
+    }
 
     yield put(
       tablesActions.getTablesSuccess({
-        tables: tablesList,
-        pagination,
+        tables,
+        pagination: response.pagination,
         message: response.message || "Success",
       }),
     );
@@ -57,13 +58,11 @@ function* handleCreateTable(action: PayloadAction<CreateTableRequest>) {
       createTable,
       action.payload,
     );
-    const body = (response as any).data || response;
-    const table = body.table || body;
 
     yield call(showSuccessToast, response.message || "Table created successfully");
     yield put(
       tablesActions.createTableSuccess({
-        table,
+        table: response.table,
         message: response.message || "Table created successfully",
       }),
     );
@@ -86,13 +85,11 @@ function* handleUpdateTableStatus(
       updateTableStatus,
       action.payload,
     );
-    const body = (response as any).data || response;
-    const table = body.table || body;
 
     yield call(showSuccessToast, response.message || "Status updated successfully");
     yield put(
       tablesActions.updateTableStatusSuccess({
-        table,
+        table: response.table,
         message: response.message || "Status updated successfully",
       }),
     );
@@ -147,14 +144,11 @@ function* handleGetReservations(action: PayloadAction<{ date: string }>) {
       getReservations,
       action.payload.date,
     );
-    const body = (response as any).data || response;
-    const reservationsList = body.data || body.reservations || body || [];
-    const pagination = body.pagination || null;
 
     yield put(
       tablesActions.getReservationsSuccess({
-        reservations: reservationsList,
-        pagination,
+        reservations: response.data,
+        pagination: response.pagination,
         message: response.message || "Success",
       }),
     );
@@ -173,13 +167,11 @@ function* handleCreateReservation(
       createReservation,
       action.payload,
     );
-    const body = (response as any).data || response;
-    const reservation = body.reservation || body;
 
     yield call(showSuccessToast, response.message || "Reservation created successfully");
     yield put(
       tablesActions.createReservationSuccess({
-        reservation,
+        reservation: response.reservation,
         message: response.message || "Reservation created successfully",
       }),
     );
@@ -200,36 +192,16 @@ function* handleUpdateReservationStatus(
       updateReservationStatus,
       { reservationId, status },
     );
-    const body = (response as any).data || response;
-    const reservation = body.reservation || body;
 
     yield call(showSuccessToast, response.message || "Status updated successfully");
     yield put(
       tablesActions.updateReservationStatusSuccess({
-        reservation,
+        reservation: response.reservation,
         message: response.message || "Status updated successfully",
       }),
     );
 
-    // A reservation status can change the availability of its assigned
-    // table. Refresh the Tables endpoint after the reservation update has
-    // succeeded so the table cards immediately reflect the server state.
-    try {
-      const tablesResponse: GetTablesResponse = yield call(getTables);
-      const tablesBody = (tablesResponse as any).data || tablesResponse;
-      const tablesList = tablesBody.data || tablesBody.tables || tablesBody || [];
-
-      yield put(
-        tablesActions.getTablesSuccess({
-          tables: tablesList,
-          pagination: tablesBody.pagination || null,
-          message: tablesResponse.message || "Success",
-        }),
-      );
-    } catch {
-      // The reservation status was saved successfully. Keep that update even
-      // if the follow-up tables refresh is temporarily unavailable.
-    }
+    yield put(tablesActions.getTablesRequest());
   } catch (error) {
     const errorMessage = getTableErrorMessage(error);
     yield call(showErrorToast, errorMessage);

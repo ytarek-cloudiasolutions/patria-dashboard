@@ -13,8 +13,11 @@ import {
   RefreshCw,
   Clock,
 } from "lucide-react";
+import axios from "axios";
 import { api } from "@/config/api";
+import { getDashboardOverview } from "./api/dashboardApi";
 import { getSocket } from "@/shared/lib/socket";
+import { showErrorToast } from "@/shared/utils/toast";
 import { DASHBOARD_DATE } from "./data";
 import type {
   DashboardMetric,
@@ -39,6 +42,36 @@ import { mapOrder } from "@/features/orders/utils/orderMappers";
 import type { Order } from "@/features/orders/types";
 import PosViewDashboard from "./components/PosViewDashboard";
 import DailyProductsSold, { type DailyProduct } from "./components/DailyProductsSold";
+
+interface DashboardOrderRecord {
+  _id?: string;
+  id?: string;
+  orderId?: string;
+  customer?: string | { name?: string };
+  customerId?: { name?: string };
+  customerName?: string;
+  total?: number;
+  createdAt?: string;
+  status?: string;
+  type?: string;
+  source?: string;
+}
+
+interface DashboardOrderResponse extends DashboardOrderRecord {
+  data?: DashboardOrderRecord;
+  order?: DashboardOrderRecord;
+}
+
+const getDashboardErrorMessage = (error: unknown, fallback: string) => {
+  if (axios.isAxiosError<{ message?: string; error?: string }>(error)) {
+    return (
+      error.response?.data?.message ??
+      error.response?.data?.error ??
+      error.message
+    );
+  }
+  return error instanceof Error ? error.message : fallback;
+};
 
 const getTodayDateString = () => {
   const d = new Date();
@@ -105,7 +138,9 @@ const DashboardPage = () => {
     totalProducts?: number;
   }>({});
   const [liveOrders, setLiveOrders] = useState<LiveOrder[]>([]);
-  const [rawOrdersMap, setRawOrdersMap] = useState<Map<string, any>>(new Map());
+  const [rawOrdersMap, setRawOrdersMap] = useState<
+    Map<string, DashboardOrderRecord>
+  >(new Map());
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isOrderDetailsOpen, setIsOrderDetailsOpen] = useState(false);
 
@@ -137,14 +172,18 @@ const DashboardPage = () => {
 
   const fetchLiveOrders = useCallback(async () => {
     try {
-      const ordersRes = await api.get("/orders", {
-        params: { limit: 6, sort: "-createdAt" },
+      const ordersRes = await api.get<{
+        data?: DashboardOrderRecord[];
+        orders?: DashboardOrderRecord[];
+      }>("/orders", {
+        params: { limit: 6 },
       });
 
-      const rawOrders: any[] = ordersRes.data?.data ?? ordersRes.data?.orders ?? [];
-      const ordersMap = new Map<string, any>();
+      const rawOrders =
+        ordersRes.data.data ?? ordersRes.data.orders ?? [];
+      const ordersMap = new Map<string, DashboardOrderRecord>();
 
-      const live: LiveOrder[] = rawOrders.map((o: any) => {
+      const live: LiveOrder[] = rawOrders.map((o) => {
         const idKey = String(o.orderId || o._id || o.id);
         ordersMap.set(idKey, o);
         if (o._id) ordersMap.set(String(o._id), o);
@@ -153,7 +192,10 @@ const DashboardPage = () => {
         const customerName =
           typeof o.customer === "string"
             ? o.customer
-            : o.customer?.name ?? o.customerId?.name ?? o.customerName ?? "Walk-in";
+            : o.customer?.name ??
+              o.customerId?.name ??
+              o.customerName ??
+              "Walk-in";
         return {
           id: idKey,
           customer: customerName,
@@ -166,8 +208,8 @@ const DashboardPage = () => {
                 hour12: true,
               })
             : "--",
-          status: mapOrderStatus(o.status),
-          orderType: mapOrderType(o.type, o.source),
+          status: mapOrderStatus(o.status ?? ""),
+          orderType: mapOrderType(o.type ?? "", o.source),
         };
       });
 
@@ -177,8 +219,8 @@ const DashboardPage = () => {
         return next;
       });
       setLiveOrders(live);
-    } catch {
-      // silently fail
+    } catch (error) {
+      showErrorToast(getDashboardErrorMessage(error, "Failed to load recent orders"));
     }
   }, []);
 
@@ -186,14 +228,12 @@ const DashboardPage = () => {
     const load = async () => {
       setIsLoading(true);
       try {
-        const [overviewRes] = await Promise.all([
-          api.get("/reports/overview", {
-            params: { startDate: dateRange.from, endDate: dateRange.to },
-          }),
+        const [overview] = await Promise.all([
+          getDashboardOverview({ from: dateRange.from, to: dateRange.to }),
           fetchLiveOrders(),
         ]);
 
-        const ov = overviewRes.data;
+        const ov = overview;
         const summary = ov.summary ?? {};
         const trends = ov.trends ?? {};
 
@@ -333,8 +373,8 @@ const DashboardPage = () => {
           openShifts: ov.openShifts ?? 0,
           staffCount: ov.staffCount ?? 0,
         });
-      } catch {
-        // silently fail — static fallback via initial empty state
+      } catch (error) {
+        showErrorToast(getDashboardErrorMessage(error, "Failed to load dashboard"));
       } finally {
         setIsLoading(false);
       }
@@ -378,14 +418,14 @@ const DashboardPage = () => {
     }
 
     try {
-      const res = await api.get(`/orders/${orderId}`);
+      const res = await api.get<DashboardOrderResponse>(`/orders/${orderId}`);
       const fetchedRaw = res.data?.data || res.data?.order || res.data;
       if (fetchedRaw) {
         setSelectedOrder(mapOrder(fetchedRaw));
         setIsOrderDetailsOpen(true);
       }
-    } catch (err) {
-      console.error("Failed to fetch order details:", err);
+    } catch (error) {
+      showErrorToast(getDashboardErrorMessage(error, "Failed to load order details"));
     }
   };
 

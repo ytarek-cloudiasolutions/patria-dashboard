@@ -26,7 +26,6 @@ import QuantityAdjustmentDialog from "./components/QuantityAdjustmentDialog";
 import WasteVoucherDialog from "./components/WasteVoucherDialog";
 import NewPeriodBalanceDialog from "./components/NewPeriodBalanceDialog";
 
-import { INITIAL_TRANSACTIONS } from "./data";
 import type {
   FinancialTab,
   FinancialTransaction,
@@ -40,7 +39,7 @@ import type { CreateTransactionRequest } from "./store/financialTypes";
 
 const mapTransaction = (t: any, idx: number): FinancialTransaction => ({
   id: t._id ?? idx,
-  statement: t.description ?? t.statement ?? "—",
+  statement: t.statement ?? t.description ?? "—",
   category: (t.category ?? "Other") as TransactionCategory,
   amount:
     t.type === "expense" || t.type === "salary"
@@ -48,14 +47,19 @@ const mapTransaction = (t: any, idx: number): FinancialTransaction => ({
       : Math.abs(t.amount ?? 0),
   type: (t.type === "income" ? "Income" : "Expense") as FinancialTransaction["type"],
   date: t.date ? new Date(t.date).toLocaleDateString("en-US") : "—",
-  status: t.status === "pending" ? "Pending" : "Registered",
-  classifiedAsSalary: t.isSalary ?? false,
+  status:
+    t.status === "pending"
+      ? "Pending"
+      : t.status === "failed"
+        ? "Failed"
+        : "Registered",
+  classifiedAsSalary: Boolean(t.isSalary) || t.type === "salary",
 });
 
 const FinancialHubPage = () => {
   const { t } = useTranslation();
   const [tab, setTab] = useState<FinancialTab>("accountant-dashboard");
-  const [transactions, setTransactions] = useState<FinancialTransaction[]>(INITIAL_TRANSACTIONS);
+  const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [apiOverview, setApiOverview] = useState<{
     totalRevenue: number;
     totalExpenses: number;
@@ -106,16 +110,11 @@ const FinancialHubPage = () => {
           costOfWasteMonthly: ov.costOfWasteMonthly ?? 0,
         });
         const raw: any[] = txRes.data?.transactions ?? [];
-        if (raw.length > 0) {
-          setTransactions(raw.map(mapTransaction));
-        }
+        setTransactions(raw.map(mapTransaction));
       })
       .catch((err: any) => {
-        // This used to fail completely silently — a 403 (non-admin/manager
-        // role), an expired session, or any backend error left the page
-        // quietly showing the hardcoded INITIAL_TRANSACTIONS mock data
-        // forever, with nothing telling the user real data never loaded.
-        // That's indistinguishable from "it's just not working".
+        // Report failures instead of presenting the page's empty state as
+        // though real financial records had loaded successfully.
         console.error('[FinancialHub] failed to load overview/transactions:', err);
         showErrorToast(err?.response?.data?.message || t("Failed to load financial data"));
       })
@@ -160,9 +159,9 @@ const FinancialHubPage = () => {
         type: data.type.toLowerCase() === "income" ? "income" : "expense",
         amount: Math.abs(amount),
         statement: statementText,
-        description: statementText,
-        category: data.category || undefined,
-        date: data.date ? new Date(data.date).toISOString() : undefined,
+        category: data.category,
+        date: new Date(data.date).toISOString(),
+        isSalary: data.category === "Salary" || data.classifyAsSalary,
       };
       await financialApi.createTransaction(payload);
       showSuccessToast(t("Transaction added"));

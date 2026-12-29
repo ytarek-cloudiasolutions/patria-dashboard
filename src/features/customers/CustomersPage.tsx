@@ -81,8 +81,9 @@ const CustomersPage = () => {
     getCustomersList({
       search: search.trim() || undefined,
       limit: 500,
+      tier: tierFilter === "all" ? undefined : (tierFilter as CustomerTier),
     });
-  }, [getCustomersList, search]);
+  }, [getCustomersList, search, tierFilter]);
 
   // Fetch stats on mount
   useEffect(() => {
@@ -151,7 +152,7 @@ const CustomersPage = () => {
       </div>
 
       <CustomersOverview
-        totalCustomers={backendStats.total || customers.length}
+        totalCustomers={backendStats.total ?? customers.length}
         activeCustomersToday={backendStats.active ?? customers.length}
         totalRevenue={totalRevenue}
       />

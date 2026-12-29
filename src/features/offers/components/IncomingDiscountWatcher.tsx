@@ -151,6 +151,7 @@ const IncomingDiscountWatcher = () => {
   const offer: DiscountOfferItem = {
     id: discountId,
     name: discountName,
+    discountType: currentRequest.discountType || "percentage",
     value: discountValue,
     requiresApproval: true,
     requestedByName: currentRequest.requestedBy?.name,

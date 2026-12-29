@@ -74,10 +74,10 @@ const WholesalePriceListsCard = ({
                   <Package size={16} className="text-[#8B8B8B]" />
                   {list.products.length} {t("products at a special price")}
                 </span>
-                {list.authorized && (
+                {list.isActive && (
                   <span className="flex items-center gap-1 text-[13px] font-medium text-[#059B5A]">
                     <BadgeCheck size={16} />
-                    {t("Authorized Tier")}
+                    {t("Active List")}
                   </span>
                 )}
               </div>

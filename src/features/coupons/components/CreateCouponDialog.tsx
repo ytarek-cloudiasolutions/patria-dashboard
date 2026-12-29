@@ -15,7 +15,7 @@ const FORM_ID = "create-coupon-form";
 interface CreateCouponDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  onSaveCoupon: (coupon: Coupon) => void;
+  onSaveCoupon: (coupon: Coupon) => Promise<boolean>;
   editingCoupon?: Coupon;
 }
 

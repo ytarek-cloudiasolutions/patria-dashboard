@@ -8,7 +8,9 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { useTranslation } from "@/shared/i18n/useTranslation";
-import { api } from "@/config/api";
+import { getAllProducts } from "../api/productsApi";
+import { getProductErrorMessage } from "../utils/productHelpers";
+import { showErrorToast } from "@/shared/utils/toast";
 import { cn } from "@/lib/utils";
 import type { OptionRecipeItem, Ingredient, Product, Category } from "../types";
 import { formatUnit } from "../utils";
@@ -44,34 +46,6 @@ const unitToBase = (unit?: string): { group: "mass" | "volume" | "count"; factor
 const isCompatibleUnit = (unit: string, ingredientUnit?: string) =>
   unitToBase(unit).group === unitToBase(ingredientUnit).group;
 
-const isRecipeIngredient = (item: any) => {
-  const productType = String(item.productType || "").toLowerCase();
-  const category = typeof item.category === "string"
-    ? item.category
-    : item.category?.name || "";
-  const normalizedCategory = category.toLowerCase().trim();
-  return Boolean(
-    item.isIngredient ||
-    productType === "raw_material" ||
-    productType === "service" ||
-    normalizedCategory === "raw ingredients" ||
-    normalizedCategory === "raw ingredient" ||
-    normalizedCategory === "ingredients" ||
-    normalizedCategory === "المكونات الخام",
-  );
-};
-
-const extractProducts = (responseData: any): any[] => {
-  const candidates = [
-    responseData?.products,
-    responseData?.data?.products,
-    responseData?.data?.data,
-    responseData?.data,
-    responseData,
-  ];
-  return candidates.find(Array.isArray) || [];
-};
-
 // A product price is stored per its selected unit (e.g. EGP 0.45 per g).
 // Convert the recipe amount back to that stock unit before calculating its
 // live cost, so 1 kg of a per-gram ingredient correctly costs 1,000 times
@@ -94,7 +68,6 @@ const OptionRecipeEditor = ({
   recipe = [],
   onChange,
   ingredients,
-  categories,
   placeholder,
   showSubtext = false,
   inputPosition = "top",
@@ -115,29 +88,20 @@ const OptionRecipeEditor = ({
     let isMounted = true;
     const fetchInitial = async () => {
       try {
-        const rawCat = categories.find((c) => {
-          const name = c.name.toLowerCase().trim();
-          return name === "raw ingredients" || name === "raw ingredient" || name === "ingredients" || name === "المكونات الخام";
+        const response = await getAllProducts({
+          productKind: "ingredient",
+          limit: 100,
         });
-        const categoryId = rawCat ? rawCat.id : "6a3927888bbe5f4d11bde590";
-        const response = await api.get("/products", {
-          params: { category: categoryId, limit: 50 },
-        });
-        const fetchedData = extractProducts(response.data);
-        if (isMounted && Array.isArray(fetchedData)) {
-          // The category query is not a guarantee across all API versions;
-          // keep regular sellable products out of every recipe picker.
-          setRemoteIngredients(fetchedData.filter(isRecipeIngredient));
-        }
+        if (isMounted) setRemoteIngredients(response.products);
       } catch (err) {
-        console.error("Failed to fetch initial raw ingredients:", err);
+        if (isMounted) showErrorToast(getProductErrorMessage(err));
       }
     };
     fetchInitial();
     return () => {
       isMounted = false;
     };
-  }, [categories, ingredients, remoteIngredients.length]);
+  }, [ingredients, remoteIngredients.length]);
 
   // Search against the API instead of only filtering the recipes already
   // loaded in the dialog. Starting at page 1 gives every new search a clean
@@ -151,21 +115,16 @@ const OptionRecipeEditor = ({
     const timer = setTimeout(async () => {
       setIsSearchingRecipes(true);
       try {
-        const response = await api.get("/products", {
-          params: {
-            search,
-            page: 1,
-            limit: 100,
-          },
+        const response = await getAllProducts({
+          search,
+          productKind: "ingredient",
+          limit: 100,
         });
-        const fetchedData = extractProducts(response.data);
         if (isMounted) {
-          setRemoteIngredients(
-            Array.isArray(fetchedData) ? fetchedData.filter(isRecipeIngredient) : [],
-          );
+          setRemoteIngredients(response.products || []);
         }
       } catch (err) {
-        console.error("Failed to search recipes:", err);
+        if (isMounted) showErrorToast(getProductErrorMessage(err));
         if (isMounted) setRemoteIngredients([]);
       } finally {
         if (isMounted) setIsSearchingRecipes(false);
@@ -176,7 +135,7 @@ const OptionRecipeEditor = ({
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [searchQuery, categories]);
+  }, [searchQuery]);
 
   // Combine ingredients prop and remoteIngredients into a unified list
   const combinedIngredients = useMemo(() => {

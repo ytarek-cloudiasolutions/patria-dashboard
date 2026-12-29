@@ -37,6 +37,8 @@ const TablesPage = () => {
     tables,
     isFetchingTables,
     togglingTableId,
+    isCreatingReservation,
+    errors,
     getTables,
     createTable,
     updateTableStatus,
@@ -68,6 +70,7 @@ const TablesPage = () => {
 
   const tablesStarted = useRef(isFetchingTables);
   const reservationsStarted = useRef(isFetchingReservations);
+  const reservationCreateStarted = useRef(false);
 
   useEffect(() => {
     if (isFetchingTables) {
@@ -96,6 +99,24 @@ const TablesPage = () => {
       getReservations({ date: reservationDate });
     }
   }, [reservationDate, getReservations]);
+
+  useEffect(() => {
+    if (isCreatingReservation) {
+      reservationCreateStarted.current = true;
+      return;
+    }
+
+    if (!reservationCreateStarted.current) return;
+    reservationCreateStarted.current = false;
+    if (!errors.createReservation && reservationDate) {
+      getReservations({ date: reservationDate });
+    }
+  }, [
+    errors.createReservation,
+    getReservations,
+    isCreatingReservation,
+    reservationDate,
+  ]);
 
   // This screen never listened for any live update at all — changing a
   // table's status (or a reservation's) anywhere else (POS, another open
@@ -166,7 +187,11 @@ const TablesPage = () => {
         r.phone,
         String(r.numberOfPeople),
         r.date,
-        String(r.tableId?.number ?? ""),
+        typeof r.tableId === "object" && r.tableId
+          ? String(r.tableId.number)
+          : typeof r.tableId === "string"
+            ? r.tableId
+            : "",
         r.status,
       ].some((value) => value && value.toLowerCase().includes(q));
     });

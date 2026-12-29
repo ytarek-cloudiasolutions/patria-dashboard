@@ -11,7 +11,10 @@ import { useTranslation } from "@/shared/i18n/useTranslation";
 import type { KitchenOrder } from "../store/kitchenTypes";
 import { formatTimeAgo } from "@/shared/utils/dateUtils";
 import { printKitchenOrderReceipt } from "../utils/printReceipt";
-import { formatKitchenOrderId } from "../utils/orderUtils";
+import {
+  formatKitchenOrderId,
+  getKitchenOrderTableLabel,
+} from "../utils/orderUtils";
 
 interface OrderDetailsDialogProps {
   order: KitchenOrder | null;
@@ -47,6 +50,7 @@ const OrderDetailsDialog = ({ order, isOpen, onOpenChange, stationName }: OrderD
   if (!order) return null;
 
   const statusStyle = STATUS_STYLE[order.status] ?? STATUS_STYLE.pending;
+  const tableLabel = getKitchenOrderTableLabel(order);
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -81,9 +85,9 @@ const OrderDetailsDialog = ({ order, isOpen, onOpenChange, stationName }: OrderD
           <div className="flex items-center gap-2">
             <UserRound className="size-4 text-[#8B8B8B]" />
             <span>{getCustomerName(order)}</span>
-            {order.table && (
+            {tableLabel && (
               <span className="text-[#8B8B8B]">
-                · {t("Table")} {order.table}
+                · {t("Table")} {tableLabel}
               </span>
             )}
           </div>

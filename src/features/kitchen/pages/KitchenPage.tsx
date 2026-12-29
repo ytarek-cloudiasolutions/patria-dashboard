@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Plus } from "lucide-react";
+import { ChefHat, Plus } from "lucide-react";
 import HeaderLayout from "@/layouts/HeaderLayout";
 import DefaultButton from "@/shared/components/DefaultButton";
 import DeleteDialog from "@/shared/components/DeleteDialog";
@@ -73,6 +73,14 @@ const KitchenPage = () => {
     }
   };
 
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[60vh] w-full items-center justify-center animate-in fade-in-50 duration-300">
+        <ChefHat className="size-16 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <section className="animate-in fade-in-50 duration-300">
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -93,26 +101,20 @@ const KitchenPage = () => {
         />
       </div>
 
-      {isLoading ? (
-        <div className="flex items-center justify-center py-16">
-          <Loader2 className="size-8 animate-spin text-primary" />
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-[30px] md:grid-cols-2 lg:gap-7.5 xl:grid-cols-3">
-          {kitchens.map((kitchen) => (
-            <KitchenCard
-              key={kitchen.id}
-              kitchen={kitchen}
-              onOpenKitchen={(id) => navigate(`/kitchen/${id}`, { state: { kitchen } })}
-              onEditKitchen={(selected) => {
-                setEditingKitchen(selected);
-                setIsKitchenDialogOpen(true);
-              }}
-              onDeleteKitchen={(selected) => setDeletingKitchen(selected)}
-            />
-          ))}
-        </div>
-      )}
+      <div className="grid grid-cols-1 gap-[30px] md:grid-cols-2 lg:gap-7.5 xl:grid-cols-3">
+        {kitchens.map((kitchen) => (
+          <KitchenCard
+            key={kitchen.id}
+            kitchen={kitchen}
+            onOpenKitchen={(id) => navigate(`/kitchen/${id}`, { state: { kitchen } })}
+            onEditKitchen={(selected) => {
+              setEditingKitchen(selected);
+              setIsKitchenDialogOpen(true);
+            }}
+            onDeleteKitchen={(selected) => setDeletingKitchen(selected)}
+          />
+        ))}
+      </div>
 
       <KitchenDialog
         open={isKitchenDialogOpen}

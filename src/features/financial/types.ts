@@ -20,7 +20,7 @@ export type TransactionCategory =
   | "Utilities"
   | "Marketing";
 
-export type TransactionStatus = "Registered" | "Pending";
+export type TransactionStatus = "Registered" | "Pending" | "Failed";
 
 export interface FinancialTransaction {
   id: number;

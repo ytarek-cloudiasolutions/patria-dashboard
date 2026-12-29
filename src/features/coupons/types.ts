@@ -1,7 +1,7 @@
 export type DiscountType = "percentage" | "fixed";
 
 export interface Coupon {
-  id: number;
+  id: string;
   code: string;
   discountType: DiscountType;
   discountValue: number;

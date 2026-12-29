@@ -1,21 +1,15 @@
 import type { DeliveryZone, LocationStats } from "../types";
 
-export interface ApiResponse<TData> {
-  statusCode: number;
-  data: TData;
-  message: string;
-  success: boolean;
-}
-
 export type Location = DeliveryZone;
 
-export interface GetLocationsData {
+export interface GetLocationsResponse {
   locations: Location[];
   stats: LocationStats;
 }
 
-export interface LocationData {
+export interface LocationResponse {
   location: Location;
+  message?: string;
 }
 
 export interface CreateLocationRequest {
@@ -47,11 +41,10 @@ export interface ToggleLocationStatusRequest {
   isActive: boolean;
 }
 
-export type GetLocationsResponse = ApiResponse<GetLocationsData>;
-export type CreateLocationResponse = ApiResponse<LocationData>;
-export type UpdateLocationResponse = ApiResponse<LocationData>;
-export type DeleteLocationResponse = ApiResponse<null>;
-export type ToggleLocationStatusResponse = ApiResponse<LocationData>;
+export type CreateLocationResponse = LocationResponse;
+export type UpdateLocationResponse = LocationResponse;
+export type DeleteLocationResponse = { message?: string };
+export type ToggleLocationStatusResponse = LocationResponse;
 
 export type LocationsOperation =
   | "fetch"

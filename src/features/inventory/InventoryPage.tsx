@@ -151,20 +151,20 @@ const InventoryPage = ({
     getCategories();
   }, [isWarehouseRoute, getShortagesList, getWarehouses, getCategories]);
 
-  // Re-fetch stock whenever the selected warehouse or category changes — sends
-  // warehouseId and categoryId as query parameters to GET /inventory
+  // Re-fetch stock whenever the selected warehouse, category, or search changes.
   useEffect(() => {
     getInventoryList({
       warehouseId: warehouseId || undefined,
       categoryId: selectedCategory || undefined,
+      search: search.trim() || undefined,
     });
-  }, [getInventoryList, warehouseId, selectedCategory]);
+  }, [getInventoryList, warehouseId, selectedCategory, search]);
 
   // Determine current active source items
   const activeItems = activeTab === "stock" ? items : shortages;
 
   const stats = useMemo(() => {
-    const total = backendStats.totalProducts || items.length;
+    const total = backendStats.totalProducts ?? items.length;
     const lowStock = backendStats.lowStock ?? items.filter((i) => i.status === "Low Stock").length;
     const outOfStock = backendStats.outOfStock ?? items.filter((i) => i.status === "Out Of Stock").length;
     const inventoryValue = backendStats.inventoryValue ?? 0;
@@ -320,7 +320,6 @@ const InventoryPage = ({
     if (updatesToUpdate.length > 0) {
       bulkUpdateItemsStock({
         updates: updatesToUpdate,
-        ...(warehouseId ? { warehouseId } : {}),
       });
     }
     setAdjustments({});

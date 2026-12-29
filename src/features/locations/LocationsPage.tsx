@@ -17,9 +17,7 @@ const LocationsPage = () => {
     deleteLocation,
     getLocations,
     isCreatingLocation,
-    isDeletingLocation,
     isFetchingLocations,
-    isTogglingLocation,
     isUpdatingLocation,
     locations,
     toggleLocationStatus,
@@ -105,7 +103,7 @@ const LocationsPage = () => {
       isActive: data.status === "Active",
       centerLat,
       centerLng,
-      polygon,
+      ...(hasPolygon ? { polygon } : {}),
       // There is no need to send radiusKm when a polygon is provided
       ...(hasPolygon
         ? {}
@@ -164,7 +162,6 @@ const LocationsPage = () => {
       <LocationsTable
         zones={locations}
         isLoading={isFetchingLocations}
-        isMutating={isTogglingLocation || isDeletingLocation}
         onEdit={handleEdit}
         onDelete={setDeletingZone}
         onToggle={handleToggle}

@@ -579,14 +579,15 @@ const LogisticsPage = () => {
         });
       });
       const orderIds = Array.from(selectedOrderIds);
-      const results = await Promise.all(
+      const results = await Promise.allSettled(
         orderIds.map((orderId) =>
           dispatchOrder(selectedDriverId, orderId, orderZoneMap.get(orderId)),
         ),
       );
       const updatedOrdersById = new Map<string, any>();
       results.forEach((res) => {
-        const updatedOrder = res?.order;
+        if (res.status !== "fulfilled") return;
+        const updatedOrder = res.value?.order;
         const uId = String(updatedOrder?._id || updatedOrder?.id || "");
         if (uId) updatedOrdersById.set(uId, updatedOrder);
       });
@@ -598,11 +599,32 @@ const LogisticsPage = () => {
           }),
         );
       }
-      showSuccessToast(t("Order(s) dispatched successfully"));
-      setSelectedOrderIds(new Set());
-      setSelectedDriverId("");
-      getDrivers();
-      fetchOrders();
+      const successCount = results.filter((result) => result.status === "fulfilled").length;
+      const failedCount = results.length - successCount;
+      if (successCount > 0) {
+        showSuccessToast(
+          successCount === orderIds.length
+            ? t("Order(s) dispatched successfully")
+            : t("{count} order(s) dispatched successfully").replace(
+                "{count}",
+                String(successCount),
+              ),
+        );
+      }
+      if (failedCount > 0) {
+        showErrorToast(
+          t("{count} order(s) could not be dispatched").replace(
+            "{count}",
+            String(failedCount),
+          ),
+        );
+      }
+      if (successCount > 0) {
+        setSelectedOrderIds(new Set());
+        setSelectedDriverId("");
+        getDrivers();
+        fetchOrders();
+      }
     } catch {
       showErrorToast(t("Failed to dispatch order(s)"));
     } finally {
@@ -691,7 +713,8 @@ const LogisticsPage = () => {
     setEndingShiftDriverId(driverId);
     try {
       const response = await endDriverShift(driverId);
-      const activeOrderCount = Number(response.data?.activeOrderCount) || 0;
+      const activeOrderCount =
+        Number(response.activeOrderCount ?? response.data?.activeOrderCount) || 0;
       const successMessage =
         activeOrderCount > 0
           ? t("Shift ended with {count} active orders to reassign.").replace(
@@ -829,7 +852,10 @@ const LogisticsPage = () => {
       <SendNotificationDialog
         driver={notifyingDriver}
         onOpenChange={(open) => !open && setNotifyingDriver(null)}
-        onSend={() => setNotifyingDriver(null)}
+        onSend={() => {
+          showErrorToast(t("Driver notifications are not supported by the API yet"));
+          setNotifyingDriver(null);
+        }}
       />
 
       <ForceEndShiftDialog

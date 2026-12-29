@@ -25,6 +25,22 @@ export const resolveImageUrl = (path?: string | string[]): string => {
   return `${SERVER_ROOT}/api/uploads/${filename}`;
 };
 
+const isIngredientProduct = (productTypeValue: unknown, categoryName: string) => {
+  const productType =
+    typeof productTypeValue === "string" ? productTypeValue.toLowerCase() : "";
+  const normalizedCategory = categoryName.toLowerCase().trim();
+
+  // `isIngredient` is also true for sellable manufactured_work_order products.
+  return (
+    productType === "raw_material" ||
+    productType === "service" ||
+    normalizedCategory === "raw ingredients" ||
+    normalizedCategory === "raw ingredient" ||
+    normalizedCategory === "ingredients" ||
+    normalizedCategory === "المكونات الخام"
+  );
+};
+
 export const mapProduct = (backendProduct: any): Product => {
   const categoryName =
     typeof backendProduct.category === "string"
@@ -106,16 +122,9 @@ export const mapProduct = (backendProduct: any): Product => {
     };
   });
 
-  const pType = (backendProduct.productType || "").toLowerCase();
-  const isIngredient = Boolean(
-    backendProduct.isIngredient ||
-    backendProduct.category?.isIngredient ||
-    pType === "raw_material" ||
-    pType === "service" ||
-    categoryName.toLowerCase().trim() === "raw ingredients" ||
-    categoryName.toLowerCase().trim() === "raw ingredient" ||
-    categoryName.toLowerCase().trim() === "ingredients" ||
-    categoryName.trim() === "المكونات الخام"
+  const isIngredient = isIngredientProduct(
+    backendProduct.productType,
+    categoryName,
   );
 
   let extraTargetProductIds: string[] = [];

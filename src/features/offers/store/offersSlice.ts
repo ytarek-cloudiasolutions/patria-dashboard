@@ -6,7 +6,10 @@ import type {
   OffersOperation,
   GetOffersRequest,
   GetOffersResponse,
-  CreateOfferRequest,
+  OfferRecordV3,
+  OfferWriteRequest,
+  OfferWriteSuccessPayload,
+  UpdateOfferRequestPayload,
 } from "./offerTypes";
 import { mapOffers } from "../utils/offerMappers";
 
@@ -67,7 +70,7 @@ const offersSlice = createSlice({
       action: PayloadAction<GetOffersResponse>,
     ) => {
       state.loading.fetch = false;
-      state.offers = mapOffers(action.payload.data || []);
+      state.offers = mapOffers(action.payload.data);
       state.pagination = action.payload.pagination || null;
     },
     getOffersFailure: (state, action: PayloadAction<string>) => {
@@ -76,13 +79,13 @@ const offersSlice = createSlice({
 
     createOfferRequest: (
       state,
-      _action: PayloadAction<CreateOfferRequest>,
+      _action: PayloadAction<OfferWriteRequest>,
     ) => {
       setOperationLoading(state, "create");
     },
     createOfferSuccess: (
       state,
-      _action: PayloadAction<{ offer: any; message?: string }>,
+      _action: PayloadAction<OfferWriteSuccessPayload>,
     ) => {
       state.loading.create = false;
       state.successMessage = "Offer created successfully";
@@ -93,13 +96,13 @@ const offersSlice = createSlice({
 
     updateOfferRequest: (
       state,
-      _action: PayloadAction<{ id: string; data: CreateOfferRequest }>,
+      _action: PayloadAction<UpdateOfferRequestPayload>,
     ) => {
       setOperationLoading(state, "update");
     },
     updateOfferSuccess: (
       state,
-      _action: PayloadAction<{ offer: any; message?: string }>,
+      _action: PayloadAction<OfferWriteSuccessPayload>,
     ) => {
       state.loading.update = false;
       state.successMessage = "Offer updated successfully";
@@ -134,7 +137,7 @@ const offersSlice = createSlice({
     },
     toggleOfferSuccess: (
       state,
-      action: PayloadAction<{ id: string; offer: any }>,
+      action: PayloadAction<{ id: string; offer: OfferRecordV3 }>,
     ) => {
       state.loading.toggle = false;
       const mapped = mapOffers([action.payload.offer])[0];

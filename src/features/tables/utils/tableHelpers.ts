@@ -54,9 +54,16 @@ export const reservationsForTable = (
   tableId: string,
 ) =>
   reservations.filter(
-    (r) =>
-      isActiveReservation(r.status) &&
-      String((r.tableId as unknown as { _id?: string })?._id ?? r.tableId) === tableId,
+    (reservation) => {
+      const reservationTableId =
+        typeof reservation.tableId === "string"
+          ? reservation.tableId
+          : reservation.tableId?._id;
+      return (
+        isActiveReservation(reservation.status) &&
+        reservationTableId === tableId
+      );
+    },
   );
 
 /**

@@ -1,4 +1,5 @@
-import type { Offer, DiscountType } from "../types";
+import type { Offer } from "../types";
+import type { OfferRecordV3 } from "../store/offerTypes";
 
 export const formatDateString = (value: string): string => {
   if (!value) return "";
@@ -28,52 +29,48 @@ export const formatPeriodFromDates = (start: string, end: string): string => {
   return `${startLabel} - ${endLabel}${year}`;
 };
 
-export const mapOffer = (o: any): Offer => {
-  // productIds may come back as plain strings OR full product objects
-  const rawIds: any[] = o.productIds || o.includedProducts || [];
-  let productName: string | undefined = o.productName;
-  const productIds: string[] = rawIds
-    .map((p: any) => {
-      if (typeof p === "string") return p;
-      if (p && typeof p === "object") {
-        if (!productName && p.name) productName = p.name;
-        return p._id ?? p.id ?? "";
-      }
-      return "";
-    })
+export const mapOffer = (offer: OfferRecordV3): Offer => {
+  const productIds = (offer.productIds || [])
+    .map((product) =>
+      typeof product === "string" ? product : product._id ?? product.id ?? "",
+    )
     .filter(Boolean);
-
-  const isBanner = o.isBanner === true || o.isBanner === "true";
+  const firstProduct = offer.productIds?.find(
+    (product) => typeof product !== "string",
+  );
+  const isBanner = offer.isBanner === true;
 
   return {
-    id: o._id || o.id,
-    offerStatus: (o.status || "").toLowerCase() === "active",
-    offerTitle: o.name || "",
-    offerDescription: o.description || "",
-    offerPercentage: o.discountValue ?? 0,
-    discountType: (o.discountType === "fixed" ? "fixed" : "percentage") as DiscountType,
+    id: offer._id,
+    offerStatus: (offer.status || "").toLowerCase() === "active",
+    offerTitle: offer.name,
+    offerDescription: offer.description || "",
+    offerPercentage: offer.discountValue,
+    discountType: offer.discountType,
     offerValidPeriod:
-      isBanner && o.releaseDate
-        ? formatDateString(o.releaseDate)
-        : formatPeriodFromDates(o.startDate || "", o.endDate || ""),
+      isBanner && offer.releaseDate
+        ? formatDateString(offer.releaseDate)
+        : formatPeriodFromDates(offer.startDate, offer.endDate),
     numberOfProducts: productIds.length,
-    offerImage: o.image || o.offerImage || o.bannerImage,
-    startDate: o.startDate,
-    endDate: o.endDate,
-    usageCount: o.usageCount ?? 0,
-    code: o.code || "",
-    usageLimit: o.usageLimit !== undefined ? o.usageLimit : null,
-    minOrderAmount: o.minOrderAmount !== undefined ? o.minOrderAmount : null,
-    claimsCount: o.claimsCount ?? o.usageCount ?? 0,
+    offerImage: offer.bannerImage || offer.image || undefined,
+    startDate: offer.startDate,
+    endDate: offer.endDate,
+    code: offer.code || "",
+    usageLimit: offer.usageLimit ?? null,
+    minOrderAmount: offer.minOrderAmount ?? null,
+    claimsCount: offer.claimsCount ?? 0,
     productIds,
     isBanner,
-    releaseDate: o.releaseDate,
-    productId: o.productId || (productIds.length === 1 ? productIds[0] : undefined),
-    productName,
-    offerType: o.offerType || "standard",
+    releaseDate: offer.releaseDate ?? undefined,
+    productId: productIds.length === 1 ? productIds[0] : undefined,
+    productName:
+      firstProduct && typeof firstProduct !== "string"
+        ? firstProduct.name
+        : undefined,
+    offerType: offer.offerType || "standard",
   };
 };
 
-export const mapOffers = (offers: any[]): Offer[] => {
-  return (offers || []).map(mapOffer);
+export const mapOffers = (offers: OfferRecordV3[]): Offer[] => {
+  return offers.map(mapOffer);
 };

@@ -24,6 +24,8 @@ export interface GetProductsRequest {
    * blank page even though pagination said there was more to show.
    */
   productKind?: "menu" | "ingredient";
+  /** Fetch every page for catalog-style consumers rather than one paginated slice. */
+  fetchAllPages?: boolean;
 }
 
 export interface GetProductsResponse {

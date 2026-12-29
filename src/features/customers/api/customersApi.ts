@@ -15,6 +15,33 @@ export const getCustomers = async (params?: GetCustomersRequest) => {
   return response.data;
 };
 
+export const getAllCustomers = async (
+  params?: Omit<GetCustomersRequest, "page">,
+): Promise<GetCustomersResponse["data"]> => {
+  const customers: GetCustomersResponse["data"] = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const response = await getCustomers({ ...params, page });
+    const responseTotalPages = response.pagination?.totalPages;
+    if (
+      !Array.isArray(response.data) ||
+      typeof responseTotalPages !== "number" ||
+      !Number.isInteger(responseTotalPages) ||
+      responseTotalPages < 0
+    ) {
+      throw new Error("Customers response did not contain valid pagination data");
+    }
+
+    customers.push(...response.data);
+    totalPages = responseTotalPages;
+    page += 1;
+  } while (page <= totalPages);
+
+  return customers;
+};
+
 export const getCustomerStats = async () => {
   const response = await api.get<{ stats: CustomerStats }>(
     CUSTOMER_ENDPOINTS.STATS,
@@ -50,6 +77,7 @@ export const forceLogoutCustomer = async (id: string) => {
 
 export const customersApi = {
   getCustomers,
+  getAllCustomers,
   getCustomerStats,
   updateCustomer,
   deleteCustomer,

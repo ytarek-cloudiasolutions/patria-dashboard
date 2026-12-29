@@ -33,7 +33,7 @@ interface CreatePricingRuleDialogProps {
   open: boolean;
   rule?: PricingRule | null;
   onOpenChange: (open: boolean) => void;
-  onSave: (data: PricingRuleFormData) => void;
+  onSave: (data: PricingRuleFormData) => Promise<boolean>;
 }
 
 const CreatePricingRuleDialog = ({
@@ -82,9 +82,12 @@ const CreatePricingRuleDialog = ({
     if (!form.name.trim()) next.name = t("Rule name is required");
     if (!form.type) next.type = t("Type is required");
     if (!form.adjustmentType) next.adjustmentType = t("Adjustment type is required");
-    if (!form.value.trim()) next.value = t("Value is required");
+    if (!form.value.trim() || !Number.isFinite(Number(form.value))) {
+      next.value = t("Enter a valid value");
+    }
     if (
       !form.minimumQuantity.trim() ||
+      !Number.isInteger(Number(form.minimumQuantity)) ||
       Number(form.minimumQuantity) < 0
     ) {
       next.minimumQuantity = t("Enter a valid quantity");
@@ -93,11 +96,11 @@ const CreatePricingRuleDialog = ({
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
-    onSave(form);
-    onOpenChange(false);
+    const saved = await onSave(form);
+    if (saved) onOpenChange(false);
   };
 
   return (

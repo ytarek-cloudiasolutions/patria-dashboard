@@ -42,13 +42,20 @@ export const deleteDriver = async (
 
 export interface EndDriverShiftResponse {
   message?: string;
-  data?: {
-    activeOrderCount?: number;
-    hadActiveOrders?: boolean;
-    deliveriesCompleted?: number;
-    hoursWorked?: number;
-    totalSalary?: number;
-  };
+  activeOrderCount?: number;
+  hadActiveOrders?: boolean;
+  deliveriesCompleted?: number;
+  hoursWorked?: number;
+  totalSalary?: number;
+  // Keep compatibility with older deployments that wrapped metrics in data.
+  data?: Pick<
+    EndDriverShiftResponse,
+    | "activeOrderCount"
+    | "hadActiveOrders"
+    | "deliveriesCompleted"
+    | "hoursWorked"
+    | "totalSalary"
+  >;
 }
 
 export const endDriverShift = async (

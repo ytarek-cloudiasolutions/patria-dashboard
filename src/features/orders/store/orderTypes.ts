@@ -6,8 +6,11 @@ export interface GetOrdersRequest {
   status?: string;
   type?: string;
   source?: string;
+  paymentStatus?: "pending" | "paid" | "refunded";
   search?: string;
   tableNumber?: number;
+  from?: string;
+  to?: string;
   /** "any" fetches every order billed to any staff member's personal tab — the Orders page's Staff tab. */
   billedToStaffId?: string;
 }
@@ -16,8 +19,11 @@ export interface Pagination {
   total: number;
   page: number;
   limit: number;
-  pages: number;
   totalPages?: number;
+  pages?: number;
+  hasNextPage?: boolean;
+  hasPrevPage?: boolean;
+  totalRevenue?: number;
 }
 
 export interface GetOrdersResponse {

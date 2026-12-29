@@ -6,7 +6,6 @@ import DefaultButton from "@/shared/components/DefaultButton";
 import SearchInputField from "@/shared/components/SearchInputField";
 import DeleteDialog from "@/shared/components/DeleteDialog";
 import { useTranslation } from "@/shared/i18n/useTranslation";
-import { api } from "@/config/api";
 
 import SuppliersOverview from "./components/SuppliersOverview";
 import SuppliersTable from "./components/SuppliersTable";
@@ -43,25 +42,6 @@ const SuppliersPage = () => {
   const [suppliersLoaded, setSuppliersLoaded] = useState(false);
   const suppliersStarted = useRef(loading.fetch);
 
-  const [overview, setOverview] = useState<{
-    onTimeRate: number | null;
-    averageSupplyCycleHours: number | null;
-    fulfillmentRate: number | null;
-  }>({ onTimeRate: null, averageSupplyCycleHours: null, fulfillmentRate: null });
-
-  useEffect(() => {
-    api
-      .get("/suppliers/overview")
-      .then(({ data }) =>
-        setOverview({
-          onTimeRate: data?.onTimeRate ?? null,
-          averageSupplyCycleHours: data?.averageSupplyCycleHours ?? null,
-          fulfillmentRate: data?.fulfillmentRate ?? null,
-        }),
-      )
-      .catch(() => {});
-  }, []);
-
   useEffect(() => {
     if (loading.fetch) {
       suppliersStarted.current = true;
@@ -79,7 +59,8 @@ const SuppliersPage = () => {
 
   // Fetch list on mount
   useEffect(() => {
-    getSuppliersList();
+    // The page has no pagination controls, so request the full active list.
+    getSuppliersList({ limit: 500 });
   }, [getSuppliersList]);
 
   const filteredSuppliers = useMemo(() => {
@@ -167,9 +148,9 @@ const SuppliersPage = () => {
 
       <SuppliersOverview
         totalSuppliers={suppliers.length}
-        onTimeRate={overview.onTimeRate}
-        averageSupplyCycleHours={overview.averageSupplyCycleHours}
-        fulfillmentRate={overview.fulfillmentRate}
+        onTimeRate={null}
+        averageSupplyCycleHours={null}
+        fulfillmentRate={null}
       />
 
       <div className="mb-5">

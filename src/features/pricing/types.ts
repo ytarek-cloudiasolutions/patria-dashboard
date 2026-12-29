@@ -6,7 +6,7 @@ export type PricingRuleType =
 export type AdjustmentType = "Percentage %" | "Fixed Amount";
 
 export interface PricingRule {
-  id: number;
+  id: string;
   name: string;
   type: PricingRuleType;
   adjustmentType: AdjustmentType;
@@ -21,11 +21,11 @@ export interface PriceListProduct {
 }
 
 export interface WholesalePriceList {
-  id: number;
+  id: string;
   name: string;
   customerSegment: string;
   products: PriceListProduct[];
-  authorized: boolean;
+  isActive: boolean;
 }
 
 export interface PriceListFormData {

@@ -15,7 +15,7 @@ import DefaultButton from "@/shared/components/DefaultButton";
 import { Button } from "@/shared/components/ui/button";
 import { useTranslation } from "@/shared/i18n/useTranslation";
 import { showSuccessToast, showErrorToast } from "@/shared/utils/toast";
-import { getCustomers } from "@/features/customers/api/customersApi";
+import { getAllCustomers } from "@/features/customers/api/customersApi";
 import { mapCustomers } from "@/features/customers/utils/customerMappers";
 import { sendWhatsAppBroadcast } from "../api/offersApi";
 import { CUSTOMER_COUNT_OPTIONS } from "../data";
@@ -52,18 +52,25 @@ const ensureBase64DataUrl = async (
 ): Promise<string | undefined> => {
   if (!fileOrUrl) return undefined;
 
-  if (fileOrUrl instanceof File) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(fileOrUrl);
-    });
-  }
+  const toJpegDataUrl = async (blob: Blob) => {
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Image could not be converted for WhatsApp");
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return canvas.toDataURL("image/jpeg", 0.9);
+  };
+
+  if (fileOrUrl instanceof File) return toJpegDataUrl(fileOrUrl);
 
   if (typeof fileOrUrl === "string") {
     if (fileOrUrl.startsWith("data:image/")) {
-      return fileOrUrl;
+      const response = await fetch(fileOrUrl);
+      if (!response.ok) throw new Error("Unable to read broadcast image");
+      return toJpegDataUrl(await response.blob());
     }
 
     let fullUrl = fileOrUrl;
@@ -75,19 +82,11 @@ const ensureBase64DataUrl = async (
       fullUrl = `${apiHost}${fileOrUrl}`;
     }
 
-    try {
-      const response = await fetch(fullUrl);
-      const blob = await response.blob();
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    } catch (err) {
-      console.warn("Failed to convert image URL to base64 data URL:", err);
-      return fileOrUrl;
+    const response = await fetch(fullUrl);
+    if (!response.ok) {
+      throw new Error("Unable to load the image for WhatsApp broadcast");
     }
+    return toJpegDataUrl(await response.blob());
   }
 
   return undefined;
@@ -119,24 +118,28 @@ const WhatsAppBroadcastDialog = ({
   useEffect(() => {
     if (!isOpen) return;
 
+    let isCurrentRequest = true;
     const timer = setTimeout(() => {
       setIsLoadingCustomers(true);
       setLoadCustomersFailed(false);
-      getCustomers({ limit: 200, search: searchQuery || undefined })
-        .then((res: any) => {
-          const raw = res?.data || res?.customers || [];
-          setCustomers(mapCustomers(raw) as any);
+      getAllCustomers({ limit: 200, search: searchQuery || undefined })
+        .then((raw) => {
+          if (isCurrentRequest) setCustomers(mapCustomers(raw));
         })
         .catch(() => {
+          if (!isCurrentRequest) return;
           setCustomers([]);
           setLoadCustomersFailed(true);
         })
         .finally(() => {
-          setIsLoadingCustomers(false);
+          if (isCurrentRequest) setIsLoadingCustomers(false);
         });
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      isCurrentRequest = false;
+      clearTimeout(timer);
+    };
   }, [isOpen, searchQuery]);
 
   // Reset form when dialog opens
@@ -244,12 +247,22 @@ const WhatsAppBroadcastDialog = ({
     try {
       setIsSending(true);
       const base64Image = await ensureBase64DataUrl(form.image || imagePreview);
-      await sendWhatsAppBroadcast({
+      const result = await sendWhatsAppBroadcast({
         phones,
         message: form.body.trim(),
         ...(base64Image ? { image: base64Image } : {}),
       });
-      showSuccessToast(t("WhatsApp message sent successfully"));
+      if (result.sent < result.total) {
+        const failures = result.results
+          .filter((delivery) => !delivery.success)
+          .map((delivery) => `${delivery.phone}: ${delivery.error || t("Send failed")}`)
+          .join("; ");
+        showErrorToast(
+          `${result.sent}/${result.total} ${t("WhatsApp messages sent")}${failures ? ` — ${failures}` : ""}`,
+        );
+      } else {
+        showSuccessToast(t("WhatsApp message sent successfully"));
+      }
       try {
         onSend?.(form);
       } catch (e) {

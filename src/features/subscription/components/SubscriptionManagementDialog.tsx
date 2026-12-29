@@ -38,6 +38,8 @@ interface SubscriptionManagementDialogProps {
   subscription: Subscription | null;
   onOpenChange: (open: boolean) => void;
   onSave: (id: string | number, data: ManageSubscriptionFormData) => void;
+  users: { id: string; name: string; email: string }[];
+  products: { id: string; name: string }[];
 }
 
 const SubscriptionManagementDialog = ({
@@ -45,9 +47,13 @@ const SubscriptionManagementDialog = ({
   subscription,
   onOpenChange,
   onSave,
+  users,
+  products,
 }: SubscriptionManagementDialogProps) => {
   const { t } = useTranslation();
   const [form, setForm] = useState<ManageSubscriptionFormData>({
+    customerId: "",
+    productId: "",
     status: "Active",
     frequency: "Weekly",
     quantity: "",
@@ -57,12 +63,14 @@ const SubscriptionManagementDialog = ({
     Partial<Record<keyof ManageSubscriptionFormData, string>>
   >({});
   const [openDropdown, setOpenDropdown] = useState<
-    "status" | "frequency" | null
+    "customer" | "product" | "status" | "frequency" | null
   >(null);
 
   useEffect(() => {
     if (open && subscription) {
       setForm({
+        customerId: subscription.customerId,
+        productId: subscription.productId,
         status: subscription.status,
         frequency: subscription.frequency,
         quantity: String(subscription.quantity),
@@ -83,6 +91,8 @@ const SubscriptionManagementDialog = ({
 
   const validate = () => {
     const next: Partial<Record<keyof ManageSubscriptionFormData, string>> = {};
+    if (!form.customerId) next.customerId = t("Customer is required");
+    if (!form.productId) next.productId = t("Product is required");
     if (!form.quantity.trim() || Number(form.quantity) <= 0) {
       next.quantity = t("Enter a valid quantity");
     }
@@ -145,6 +155,41 @@ const SubscriptionManagementDialog = ({
                 >
                   {getInitial(subscription.customerName)}
                 </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div className="flex flex-col">
+                  <Label htmlFor="edit-customer" className="mb-2.5 text-[16px] font-medium text-black">
+                    {t("Customer")}<span className="text-[#C90000]">*</span>
+                  </Label>
+                  <DropdownSelect
+                    options={users.map((user) => ({ value: user.id, label: user.name }))}
+                    selected={form.customerId}
+                    onSelect={(value) => set("customerId", value)}
+                    onOpenChange={(o) => setOpenDropdown(o ? "customer" : null)}
+                    placeholder={t("Select customer")}
+                    align="start"
+                    className="md:w-full"
+                    contentClassName="md:w-[var(--radix-dropdown-menu-trigger-width)]"
+                  />
+                  {errors.customerId && <p className="mt-1 text-[13px] text-[#C90000]">{errors.customerId}</p>}
+                </div>
+                <div className="flex flex-col">
+                  <Label htmlFor="edit-product" className="mb-2.5 text-[16px] font-medium text-black">
+                    {t("Product")}<span className="text-[#C90000]">*</span>
+                  </Label>
+                  <DropdownSelect
+                    options={products.map((product) => ({ value: product.id, label: product.name }))}
+                    selected={form.productId}
+                    onSelect={(value) => set("productId", value)}
+                    onOpenChange={(o) => setOpenDropdown(o ? "product" : null)}
+                    placeholder={t("Select product")}
+                    align="start"
+                    className="md:w-full"
+                    contentClassName="md:w-[var(--radix-dropdown-menu-trigger-width)]"
+                  />
+                  {errors.productId && <p className="mt-1 text-[13px] text-[#C90000]">{errors.productId}</p>}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:items-end">

@@ -1,10 +1,3 @@
-export interface ApiResponse<TData> {
-  statusCode: number;
-  data: TData;
-  message: string;
-  success: boolean;
-}
-
 export type TableSection = "main_hall" | "terrace" | "vip" | "counter";
 
 export type TableStatus = "available" | "occupied";
@@ -17,7 +10,6 @@ export interface Table {
   status: TableStatus;
   createdAt: string;
   updatedAt: string;
-  __v: number;
 }
 
 export interface Pagination {
@@ -29,19 +21,27 @@ export interface Pagination {
   hasPrevPage: boolean;
 }
 
-export interface GetTablesData {
-  data: Table[];
+export type GetTablesResponse = {
   pagination: Pagination;
-}
-
-export interface TableData {
-  table: Table;
-}
+  message?: string;
+} & (
+  | { data: Table[]; tables?: never }
+  | { tables: Table[]; data?: never }
+);
 
 export interface CreateTableRequest {
   number: number;
   capacity: number;
-  section: string;
+  section: TableSection;
+}
+
+export interface TableResponse {
+  table: Table;
+  message?: string;
+}
+
+export interface DeleteTableResponse {
+  message: string;
 }
 
 export interface UpdateTableStatusRequest {
@@ -70,20 +70,22 @@ export interface Reservation {
   numberOfPeople: number;
   date: string;
   time: string;
-  tableId: Table;
+  tableId: Table | string | null;
   status: ReservationStatus;
   createdAt?: string;
   updatedAt?: string;
   __v?: number;
 }
 
-export interface GetReservationsData {
+export interface GetReservationsResponse {
   data: Reservation[];
   pagination: Pagination;
+  message?: string;
 }
 
-export interface ReservationData {
+export interface ReservationResponse {
   reservation: Reservation;
+  message?: string;
 }
 
 export interface CreateReservationRequest {
@@ -106,15 +108,11 @@ export interface DeleteReservationRequest {
   reservationId: string;
 }
 
-export type GetTablesResponse = ApiResponse<GetTablesData>;
-export type CreateTableResponse = ApiResponse<TableData>;
-export type UpdateTableStatusResponse = ApiResponse<TableData>;
-export type DeleteTableResponse = ApiResponse<null>;
-
-export type GetReservationsResponse = ApiResponse<GetReservationsData>;
-export type CreateReservationResponse = ApiResponse<ReservationData>;
-export type UpdateReservationStatusResponse = ApiResponse<ReservationData>;
-export type DeleteReservationResponse = ApiResponse<null>;
+export type CreateTableResponse = TableResponse;
+export type UpdateTableStatusResponse = TableResponse;
+export type DeleteReservationResponse = DeleteTableResponse;
+export type CreateReservationResponse = ReservationResponse;
+export type UpdateReservationStatusResponse = ReservationResponse;
 
 export type TablesOperation =
   | "fetch"

@@ -38,7 +38,7 @@ function* handleCreateCategory(action: PayloadAction<CreateCategoryRequest>) {
     yield call(showSuccessToast, "Category created successfully");
     yield put(
       categoriesActions.createCategorySuccess({
-        category: response.category,
+        category: response.data.category,
         message: "Category created successfully",
       }),
     );
@@ -53,7 +53,7 @@ function* handleUpdateCategory(
   action: PayloadAction<{ categoryId: string; data: any }>,
 ): Generator<any, void, any> {
   try {
-    const response: any = yield call(
+    const response: CreateCategoryResponse = yield call(
       updateCategory,
       action.payload.categoryId,
       action.payload.data,
@@ -61,7 +61,7 @@ function* handleUpdateCategory(
     yield call(showSuccessToast, "Category updated successfully");
     yield put(
       categoriesActions.updateCategorySuccess({
-        category: response?.category || response?.data || response,
+        category: response.data.category,
         message: "Category updated successfully",
       }),
     );
@@ -85,7 +85,7 @@ function* handleToggleCategoryStatus(
     yield call(showSuccessToast, "Category status updated successfully");
     yield put(
       categoriesActions.toggleCategoryStatusSuccess({
-        category: response.category,
+        category: response.data.category,
         message: "Category status updated successfully",
       }),
     );
